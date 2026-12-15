@@ -24,7 +24,7 @@ Install the [.NET 8 Desktop Runtime for Windows x64](https://dotnet.microsoft.co
 
 ## Development status
 
-The codec in `Buds.Core` is an independently testable experimental implementation of the documented frame structure. It is not connected to the app and has not been verified on Redmi Buds 4 Active. The app does not send proprietary commands; separate battery values, ANC and EQ remain unavailable. The app remains WPF; the requested WinUI migration and RFCOMM session are not complete.
+The codec in `Buds.Core` is an independently testable experimental implementation of the documented frame structure. The optional separate-battery check sends a read-only device-information request over RFCOMM and closes the channel afterward. It has not been verified on Redmi Buds 4 Active. Separate battery values may be unavailable; ANC and EQ are not implemented. The app remains WPF; the requested WinUI migration and RFCOMM session are not complete.
 
 Run codec tests with `dotnet test Buds.Core.Tests/Buds.Core.Tests.csproj -c Release`.
 

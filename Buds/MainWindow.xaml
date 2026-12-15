@@ -16,6 +16,8 @@
   </StackPanel></Border>
   <Border Background="White" CornerRadius="22" Padding="20" Margin="0,12,0,0"><StackPanel><DockPanel><TextBlock Text="OUTPUT VOLUME" Foreground="#76867D" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="VolumeText" DockPanel.Dock="Right" Text="—" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right"/></DockPanel><Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" ValueChanged="VolumeSlider_ValueChanged" Margin="0,12,0,5"/><TextBlock x:Name="OutputName" Text="Controls the default Windows audio output." Foreground="#78867D" FontSize="12"/></StackPanel></Border>
   <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions><Button Content="↻  Refresh" Click="Refresh_Click"/><Button Grid.Column="2" Content="Bluetooth settings ↗" Click="Bluetooth_Click"/></Grid>
+  <Button x:Name="ProbeButton" Content="Check separate battery levels" Click="Probe_Click" Margin="0,10,0,0"/>
+  <TextBlock x:Name="ProbeStatus" Text="Separate levels depend on the earbuds’ control protocol." FontSize="11" Foreground="#78867D" Margin="4,8,4,0"/>
   <Button Content="Sound settings ↗" Click="Sound_Click" Margin="0,10,0,0"/>
   <TextBlock x:Name="Footer" Text="Pair and connect your earbuds in Windows first." Foreground="#78867D" FontSize="11" Margin="4,14,4,0"/>
  </StackPanel></ScrollViewer>

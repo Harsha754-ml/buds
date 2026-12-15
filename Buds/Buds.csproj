@@ -9,4 +9,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Buds.Core/Buds.Core.csproj" /></ItemGroup>
 </Project>

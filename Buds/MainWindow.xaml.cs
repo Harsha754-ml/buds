@@ -78,6 +78,7 @@ public partial class MainWindow : Window
         try
         {
             var found = selected.Info;
+            Footer.Text = "Pair and connect your earbuds in Windows first.";
             DeviceName.Text = found.Name;
             DeviceStatus.Text = selected.Connected ? "Connected" : "Paired · not connected";
             BatteryText.Text = "—";
@@ -116,6 +117,24 @@ public partial class MainWindow : Window
             }
         }
         catch (Exception) { Footer.Text = "Bluetooth information could not be read. Check Windows Bluetooth settings and try again."; }
+    }
+    private async void Probe_Click(object sender, RoutedEventArgs e)
+    {
+        if (DevicePicker.SelectedItem is not DeviceChoice selected || !selected.Connected)
+        {
+            ProbeStatus.Text = "Connect your earbuds before checking separate levels.";
+            return;
+        }
+        ProbeButton.IsEnabled = false;
+        ProbeStatus.Text = "Checking the earbuds’ control channel…";
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            ProbeStatus.Text = await DeviceSnapshot.ReadAsync(selected.Info.Id, timeout.Token);
+        }
+        catch (OperationCanceledException) { ProbeStatus.Text = "The earbuds did not respond in time."; }
+        catch (Exception ex) { Debug.WriteLine($"Control channel check failed: {ex.Message}"); ProbeStatus.Text = "Could not open the control channel. Close other earbud apps and try again."; }
+        finally { ProbeButton.IsEnabled = true; }
     }
     private void UpdateVolume()
     {

@@ -14,13 +14,13 @@ Install the .NET 8 SDK on Windows, then from the repository root:
 dotnet run --project Buds/Buds.csproj
 ```
 
-To build a self-contained Windows x64 release:
+To build the smaller Windows x64 release (requires the .NET 8 Desktop Runtime):
 
 ```powershell
-dotnet publish Buds/Buds.csproj -c Release -r win-x64 --self-contained true -o publish
+dotnet publish Buds/Buds.csproj -c Release -r win-x64 --self-contained false -o publish
 ```
 
-Run `publish/Buds.exe`. The release workflow builds a zip on Windows when a `v*` tag is pushed, and attaches it to a GitHub Release. The binaries are unsigned; Windows may show a SmartScreen warning.
+Install the [.NET 8 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/8.0), then run `publish/Buds.exe`. The release workflow builds a zip on Windows when a `v*` tag is pushed, and attaches it to a GitHub Release. The binaries are unsigned; Windows may show a SmartScreen warning.
 
 ## Privacy
 

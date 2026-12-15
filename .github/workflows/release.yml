@@ -15,16 +15,16 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - run: dotnet publish Buds/Buds.csproj -c Release -r win-x64 --self-contained true -o publish
-      - run: Compress-Archive -Path publish/* -DestinationPath Buds-win-x64.zip
+      - run: dotnet publish Buds/Buds.csproj -c Release -r win-x64 --self-contained false -o publish
+      - run: Compress-Archive -Path publish/* -DestinationPath Buds-win-x64-framework-dependent.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Buds-win-x64
-          path: Buds-win-x64.zip
+          name: Buds-win-x64-framework-dependent
+          path: Buds-win-x64-framework-dependent.zip
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')
         with:
-          files: Buds-win-x64.zip
+          files: Buds-win-x64-framework-dependent.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     permissions:

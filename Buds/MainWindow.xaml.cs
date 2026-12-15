@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using System.Windows.Media.Imaging;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Enumeration;
@@ -12,6 +14,14 @@ public partial class MainWindow : Window
 {
     private bool updating;
     private bool scanning;
+    private bool choosing;
+    private bool userSelected;
+    private List<DeviceInformation> lastDevices = new();
+    private sealed record DeviceChoice(DeviceInformation Info, bool Connected)
+    {
+        public string Label => Info.Name + (Connected ? "  ·  Connected" : "  ·  Paired");
+    }
+    private static readonly string[] Properties = { "System.Devices.Aep.IsConnected", "System.Devices.Aep.BatteryLevel" };
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(15) };
     public MainWindow()
     {
@@ -27,21 +37,71 @@ public partial class MainWindow : Window
         scanning = true;
         try
         {
-            // Enumerate paired classic and LE devices; only query the standard LE Battery Service.
-            var classic = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true));
-            var le = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true));
+            var classic = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true), Properties);
+            var le = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true), Properties);
             static bool Match(string name) => new[] { "redmi", "xiaomi", "mi true", "mi earbuds", "poco" }.Any(x => name.Contains(x, StringComparison.OrdinalIgnoreCase));
-            var found = classic.FirstOrDefault(x => Match(x.Name)) ?? le.FirstOrDefault(x => Match(x.Name));
-            if (found == null) { DeviceName.Text = "No earbuds found"; DeviceStatus.Text = "Pair your Redmi or Xiaomi earbuds in Windows settings."; BatteryText.Text = "—"; BatteryDetail.Text = "No supported device found."; return; }
+            static bool Connected(DeviceInformation d) => d.Properties.TryGetValue("System.Devices.Aep.IsConnected", out var v) && v is bool connected && connected;
+            lastDevices = classic.Concat(le).ToList();
+            var choices = lastDevices.Where(x => Match(x.Name))
+                .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new DeviceChoice(g.OrderByDescending(Connected).First(), g.Any(Connected)))
+                .OrderByDescending(x => x.Connected).ThenBy(x => x.Info.Name).ToList();
+            // Default to a connected device; retain an explicit selection across refreshes.
+            var selectedName = (DevicePicker.SelectedItem as DeviceChoice)?.Info.Name;
+            var selected = choices.FirstOrDefault(x => userSelected && x.Info.Name == selectedName)
+                ?? choices.FirstOrDefault(x => x.Info.Name == selectedName && x.Connected)
+                ?? choices.FirstOrDefault(x => x.Connected)
+                ?? choices.FirstOrDefault(x => x.Info.Name == selectedName)
+                ?? choices.FirstOrDefault();
+            choosing = true;
+            DevicePicker.ItemsSource = choices;
+            DevicePicker.SelectedItem = selected;
+            choosing = false;
+            if (selected == null) { DeviceName.Text = "No earbuds found"; DeviceStatus.Text = "Pair your Redmi or Xiaomi earbuds in Windows settings."; BatteryText.Text = "—"; BatteryDetail.Text = "No supported device found."; DeviceImage.Source = null; return; }
+            await ShowDevice(selected, lastDevices);
+        }
+        catch (Exception) { Footer.Text = "Bluetooth information could not be read. Check Windows Bluetooth settings and try again."; }
+        finally { scanning = false; }
+    }
+    private async void DevicePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (choosing || DevicePicker.SelectedItem is not DeviceChoice choice) return;
+        userSelected = true;
+        await ShowDevice(choice, lastDevices);
+    }
+    private async Task ShowDevice(DeviceChoice selected, IEnumerable<DeviceInformation> devices)
+    {
+        try
+        {
+            var found = selected.Info;
             DeviceName.Text = found.Name;
-            DeviceStatus.Text = "Paired with Windows";
+            DeviceStatus.Text = selected.Connected ? "Connected" : "Paired · not connected";
             BatteryText.Text = "—";
             BatteryDetail.Text = "Battery level unavailable for this device.";
-            var candidate = le.FirstOrDefault(x => x.Name.Equals(found.Name, StringComparison.OrdinalIgnoreCase));
+            DeviceImage.Source = null;
+            try
+            {
+                using var thumbnail = await found.GetThumbnailAsync();
+                if (thumbnail != null && thumbnail.Size > 0)
+                {
+                    using var stream = thumbnail.AsStreamForRead();
+                    var bitmap = new BitmapImage();
+                    bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.StreamSource = stream; bitmap.EndInit(); bitmap.Freeze();
+                    DeviceImage.Source = bitmap;
+                }
+            }
+            catch { /* Windows may not provide a device image. */ }
+            foreach (var item in devices.Where(x => x.Name.Equals(found.Name, StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.Id == found.Id))
+            {
+                if (item.Properties.TryGetValue("System.Devices.Aep.BatteryLevel", out var battery) && battery != null && int.TryParse(battery.ToString(), out var percent) && percent is >= 0 and <= 100)
+                {
+                    BatteryText.Text = $"{percent}%"; BatteryDetail.Text = "Battery level reported by Windows."; return;
+                }
+            }
+            var candidate = devices.FirstOrDefault(x => x.Name.Equals(found.Name, StringComparison.OrdinalIgnoreCase) && x.Id.Contains("BluetoothLE", StringComparison.OrdinalIgnoreCase));
             if (candidate == null) return;
             using var device = await BluetoothLEDevice.FromIdAsync(candidate.Id);
             if (device == null) return;
-            DeviceStatus.Text = device.ConnectionStatus == BluetoothConnectionStatus.Connected ? "Connected via Bluetooth LE" : "Paired · Bluetooth LE not connected";
             var services = await device.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Uncached);
             if (services.Status != GattCommunicationStatus.Success) return;
             foreach (var service in services.Services)
@@ -62,7 +122,6 @@ public partial class MainWindow : Window
             }
         }
         catch (Exception) { Footer.Text = "Bluetooth information could not be read. Check Windows Bluetooth settings and try again."; }
-        finally { scanning = false; }
     }
     private void UpdateVolume()
     {

@@ -5,7 +5,6 @@ using System.Windows.Threading;
 using System.Windows.Media.Imaging;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Devices.Bluetooth;
-using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Enumeration;
 using Windows.Storage.Streams;
 
@@ -38,12 +37,9 @@ public partial class MainWindow : Window
         try
         {
             var classic = await FindDevices(BluetoothDevice.GetDeviceSelectorFromPairingState(true));
-            IReadOnlyList<DeviceInformation> le;
-            try { le = await FindDevices(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)); }
-            catch { le = Array.Empty<DeviceInformation>(); }
             static bool Match(string name) => new[] { "redmi", "xiaomi", "mi true", "mi earbuds", "poco" }.Any(x => name.Contains(x, StringComparison.OrdinalIgnoreCase));
             static bool Connected(DeviceInformation d) => d.Properties.TryGetValue("System.Devices.Aep.IsConnected", out var v) && v is bool connected && connected;
-            lastDevices = classic.Concat(le).ToList();
+            lastDevices = classic.ToList();
             var choices = lastDevices.Where(x => Match(x.Name))
                 .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(g => new DeviceChoice(g.OrderByDescending(Connected).First(), g.Any(Connected)))
@@ -69,7 +65,7 @@ public partial class MainWindow : Window
     {
         // Unsupported property names can cause Windows to reject the whole query.
         try { return (await DeviceInformation.FindAllAsync(selector, Properties)).ToList(); }
-        catch { return (await DeviceInformation.FindAllAsync(selector)).ToList(); }
+        catch (Exception ex) { Debug.WriteLine($"Additional device properties unavailable: {ex.Message}"); return (await DeviceInformation.FindAllAsync(selector)).ToList(); }
     }
     private async void DevicePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -102,7 +98,7 @@ public partial class MainWindow : Window
                     DeviceImage.Source = bitmap;
                 }
             }
-            catch { /* Windows may not provide a device image. */ }
+            catch (Exception ex) { Debug.WriteLine($"Device thumbnail unavailable: {ex.Message}"); }
             foreach (var item in devices.Where(x => x.Name.Equals(found.Name, StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.Id == found.Id))
             {
                 if (item.Properties.TryGetValue("System.Devices.BatteryLife", out var battery) && battery != null && int.TryParse(battery.ToString(), out var percent) && percent is >= 0 and <= 100)
@@ -110,27 +106,13 @@ public partial class MainWindow : Window
                     BatteryText.Text = $"{percent}%"; BatteryDetail.Text = "Battery level reported by Windows."; return;
                 }
             }
-            var candidate = devices.FirstOrDefault(x => x.Name.Equals(found.Name, StringComparison.OrdinalIgnoreCase) && x.Id.Contains("BluetoothLE", StringComparison.OrdinalIgnoreCase));
-            if (candidate == null) return;
-            using var device = await BluetoothLEDevice.FromIdAsync(candidate.Id);
-            if (device == null) return;
-            var services = await device.GetGattServicesForUuidAsync(GattServiceUuids.Battery, BluetoothCacheMode.Uncached);
-            if (services.Status != GattCommunicationStatus.Success) return;
-            foreach (var service in services.Services)
+            using var classic = await BluetoothDevice.FromIdAsync(found.Id);
+            if (classic == null || classic.ConnectionStatus != BluetoothConnectionStatus.Connected) return;
+            int? hfpLevel = await Task.Run(() => WindowsBattery.ReadHandsFreeLevel(classic.BluetoothAddress));
+            if (DevicePicker.SelectedItem is DeviceChoice current && current.Info.Id == found.Id && hfpLevel is int level)
             {
-                using (service)
-                {
-                    var chars = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.BatteryLevel, BluetoothCacheMode.Uncached);
-                    if (chars.Status != GattCommunicationStatus.Success) continue;
-                    foreach (var characteristic in chars.Characteristics)
-                    {
-                        var value = await characteristic.ReadValueAsync(BluetoothCacheMode.Uncached);
-                        if (value.Status != GattCommunicationStatus.Success || value.Value.Length < 1) continue;
-                        using var reader = DataReader.FromBuffer(value.Value);
-                        var percent = reader.ReadByte();
-                        if (percent <= 100) { BatteryText.Text = $"{percent}%"; BatteryDetail.Text = "Reported by the standard Bluetooth battery service."; return; }
-                    }
-                }
+                BatteryText.Text = $"{level}%";
+                BatteryDetail.Text = "Battery reported by Windows hands-free audio.";
             }
         }
         catch (Exception) { Footer.Text = "Bluetooth information could not be read. Check Windows Bluetooth settings and try again."; }

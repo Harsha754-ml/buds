@@ -15,6 +15,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - run: dotnet test Buds.Core.Tests/Buds.Core.Tests.csproj -c Release
       - run: dotnet publish Buds/Buds.csproj -c Release -r win-x64 --self-contained false -o publish
       - run: Compress-Archive -Path publish/* -DestinationPath Buds-win-x64-framework-dependent.zip
       - uses: actions/upload-artifact@v4

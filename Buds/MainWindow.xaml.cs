@@ -81,10 +81,11 @@ public partial class MainWindow : Window
             DeviceImage.Source = null;
             try
             {
-                using var thumbnail = await found.GetThumbnailAsync();
-                if (thumbnail != null && thumbnail.Size > 0)
+                var thumbnail = await found.GetThumbnailAsync();
+                if (thumbnail != null)
                 {
-                    using var stream = thumbnail.AsStreamForRead();
+                    using var randomStream = await thumbnail.OpenReadAsync();
+                    using var stream = randomStream.AsStreamForRead();
                     var bitmap = new BitmapImage();
                     bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.StreamSource = stream; bitmap.EndInit(); bitmap.Freeze();
                     DeviceImage.Source = bitmap;

@@ -1,32 +1,75 @@
 name: Build and release
+
 on:
   push:
     branches: [main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  build:
+  windows:
+    name: Windows (WPF + Buds.Core)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - run: dotnet test Buds.Core.Tests/Buds.Core.Tests.csproj -c Release
-      - run: dotnet publish Buds/Buds.csproj -c Release -r win-x64 --self-contained false -o publish
-      - run: Compress-Archive -Path publish/* -DestinationPath Buds-win-x64-framework-dependent.zip
+      - name: Run unit tests
+        run: dotnet test Buds.Core.Tests/Buds.Core.Tests.csproj -c Release
+      - name: Publish Windows x64
+        run: dotnet publish Buds/Buds.csproj -c Release -r win-x64 --self-contained false -o publish
+      - name: Package Windows zip
+        run: Compress-Archive -Path publish/* -DestinationPath Buds-win-x64-framework-dependent.zip -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: Buds-win-x64-framework-dependent
+          name: windows-release
           path: Buds-win-x64-framework-dependent.zip
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+
+  android:
+    name: Android (Jetpack Compose APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          files: Buds-win-x64-framework-dependent.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Build release APK
+        working-directory: Buds.Android
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Stage APK
+        run: cp Buds.Android/app/build/outputs/apk/release/app-release.apk Buds-android-universal.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: Buds-android-universal.apk
+
+  release:
+    name: Publish GitHub Release
+    needs: [windows, android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
     permissions:
       contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish release with Windows & Android assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            Buds-win-x64-framework-dependent.zip
+            Buds-android-universal.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

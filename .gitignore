@@ -1,3 +1,14 @@
-**/bin/
-**/obj/
-.vs/
+bin/
+obj/
+publish/
+*.zip
+*.apk
+*.aab
+*.jks
+*.keystore
+Buds.Android/.gradle/
+Buds.Android/build/
+Buds.Android/app/build/
+Buds.Android/local.properties
+.idea/
+*.iml

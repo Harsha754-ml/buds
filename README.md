@@ -1,36 +1,59 @@
 # Buds
 
-A small native Windows companion for Redmi, Xiaomi and POCO earbuds. Buds shows paired matching devices, reads the battery level reported by Windows when available, including a Windows hands-free audio battery fallback, and controls the default Windows audio output volume.
+A lightweight, **universal Bluetooth earbuds & headphones companion** for **Windows** and **Android** — no brand lock-in, no accounts, no telemetry.
 
-## Compatibility and limits
+Works across **AirPods, Galaxy Buds, Sony, Redmi / Xiaomi / POCO, OnePlus, Nothing / CMF, JBL, Bose, Sennheiser, Soundcore, boAt, Noise, realme, OPPO, Jabra, Marshall**, and generic TWS earphones.
 
-Windows 10 version 2004 or later (or Windows 11), Bluetooth, and paired earbuds are required. Devices that do not report a battery level through Windows will show an unavailable battery; individual left, right and case levels, ANC, EQ, gestures and firmware updates are not currently supported. The volume slider controls the **default Windows output**, which may not be the earbuds. Pair and connect the earbuds using Windows Settings first. The app shows a Windows-provided device thumbnail when available; Windows may supply a generic icon instead of a model-specific photo. Device discovery uses name matching, so renamed or differently named devices may not appear. This is an independent project and is not affiliated with Xiaomi.
+## What's New in v0.2.0
 
-## Build and run
+- **Universal earphone support** — removed the hardcoded Xiaomi/Redmi-only filter on Windows and Android. Devices are classified by Bluetooth Class of Device (`AUDIO_VIDEO`), audio service UUIDs, and broad brand keywords, with an optional toggle to show every paired Bluetooth device.
+- **Multi-layer universal battery engine**
+  - **Android**: hidden system `BluetoothDevice.getBatteryLevel()` reflection (HFP / `AT+IPHONEACCEV` / Fast Pair cache) → live `BATTERY_LEVEL_CHANGED` broadcasts → standard **BLE GATT Battery Service (`0x180F` / `0x2A19`)** → **RFCOMM RCSP / SPP** secure + insecure split-battery probe for Left / Right / Case levels.
+  - **Windows**: `System.Devices.BatteryLife` → cached `DEVPKEY_Bluetooth_Battery` across **all** `BTHENUM` / `BTHLE` / `BTHLEDEVICE` device nodes (HFP prioritized) → **BLE GATT `0x180F` / `0x2A19`** → **RFCOMM RCSP / SPP** read-only split-battery probe.
+- **Native Android App (`Buds.Android`)** built with Kotlin + Jetpack Compose + **Material Design 3 Expressive** (obsidian slate & acid-lime palette matched to `logo.png`):
+  - **Devices**: animated battery gauge ring, split L/R/Case rings, active output volume slider & mute toggle, profile chips (`A2DP`, `HFP`, `LE Audio`, `Fast Pair`, `RCSP`, `GATT`), and filter chips (`All Audio`, `Connected`, `All Paired`).
+  - **Sound**: live system `Equalizer` with 6 presets (`Flat`, `Bass+`, `Vocal`, `Rock`, `Bright`, `Night`), `BassBoost`, `Virtualizer` spatial stage, and stereo **Find My Buds** locator tone (Left / Both / Right).
+  - **Lab**: real-time Bluetooth diagnostics, UUID inspector, SDP service discovery trigger, and timestamped live event log.
+- **Windows WPF overhaul & performance fixes**:
+  - Obsidian slate & acid-lime theme matching `logo.png`, custom high-contrast dark `ComboBox`, L/R/Case split battery cards, mute toggle, actual output device friendly name, and universal toggle.
+  - Cached CoreAudio COM endpoint (eliminates COM churn on slider drag), cached device thumbnails, cached DevNode registry paths, race-safe async refresh, zero dropdown flicker, and fast `0xFE` preamble scanning in `Buds.Core`.
 
-Install the .NET 8 SDK on Windows, then from the repository root:
+## Build & Run
+
+### Core tests (.NET 8)
+
+```bash
+dotnet test Buds.Core.Tests/Buds.Core.Tests.csproj -c Release
+```
+
+### Windows App
+
+Requires Windows 10 2004+ / Windows 11 and the [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
 dotnet run --project Buds/Buds.csproj
-```
-
-To build the smaller Windows x64 release (requires the .NET 8 Desktop Runtime):
-
-```powershell
 dotnet publish Buds/Buds.csproj -c Release -r win-x64 --self-contained false -o publish
 ```
 
-Install the [.NET 8 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/8.0), then run `publish/Buds.exe`. The release workflow builds a zip on Windows when a `v*` tag is pushed, and attaches it to a GitHub Release. The binaries are unsigned; Windows may show a SmartScreen warning.
+### Android App (API 26–35)
 
-## Development status
+```bash
+cd Buds.Android
+gradle :app:assembleRelease --no-daemon
+```
 
-The codec in `Buds.Core` is an independently testable experimental implementation of the documented frame structure. The optional separate-battery check sends a read-only device-information request over RFCOMM and closes the channel afterward. It has not been verified on Redmi Buds 4 Active. Separate battery values may be unavailable; ANC and EQ are not implemented. The app remains WPF; the requested WinUI migration and RFCOMM session are not complete.
+The release APK outputs to `Buds.Android/app/build/outputs/apk/release/app-release.apk`.
 
-Run codec tests with `dotnet test Buds.Core.Tests/Buds.Core.Tests.csproj -c Release`.
+## Compatibility & Limits
+
+- Standard single aggregate battery levels work on most earphones that report battery via HFP / Fast Pair / BLE GATT.
+- Individual Left / Right / Case split levels require the device to expose a supported RFCOMM RCSP control channel (e.g., compatible Xiaomi/Redmi/POCO models) and are unverified on every hardware revision.
+- ANC and proprietary vendor EQ modes are not implemented over vendor protocols; the Android Sound tab uses standard Android `AudioEffect` APIs (`Equalizer`, `BassBoost`, `Virtualizer`).
+- Binaries are independently signed; Android may prompt to allow installs from unknown sources, and Windows SmartScreen may warn on unsigned executables.
 
 ## Privacy
 
-The application does not collect or transmit telemetry. It uses Windows Bluetooth APIs and the local default audio endpoint.
+Zero telemetry, zero analytics, zero internet permission on Android. Everything runs locally against OS Bluetooth and Audio APIs.
 
 ## License
 

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "description": "Shared RCSP frame codec, TLV attribute, and battery decoding fixtures for C# and Kotlin tests.",
+  "deviceInfoRequestHex": "FEDCBA C0 02 0005 01FFFFFFFF EF",
+  "batteryByteVectors": [
+    { "raw": 0, "expectedPercent": 0, "expectedCharging": false },
+    { "raw": 50, "expectedPercent": 50, "expectedCharging": false },
+    { "raw": 100, "expectedPercent": 100, "expectedCharging": false },
+    { "raw": 128, "expectedPercent": 0, "expectedCharging": true },
+    { "raw": 178, "expectedPercent": 50, "expectedCharging": true },
+    { "raw": 228, "expectedPercent": 100, "expectedCharging": true },
+    { "raw": 101, "expectedPercent": null, "expectedCharging": false },
+    { "raw": 229, "expectedPercent": null, "expectedCharging": false },
+    { "raw": 255, "expectedPercent": null, "expectedCharging": false }
+  ],
+  "splitBatteryFrames": [
+    {
+      "name": "left_80_right_80_charging_case_unavailable",
+      "expectedSequence": 1,
+      "frameHex": "FEDCBA 00 02 0007 00 01 04 07 50 D0 FF EF",
+      "expectedLeft": 80,
+      "expectedLeftCharging": false,
+      "expectedRight": 80,
+      "expectedRightCharging": true,
+      "expectedCase": null,
+      "expectedCaseCharging": false,
+      "expectedError": false
+    },
+    {
+      "name": "all_zero_is_not_null",
+      "expectedSequence": 2,
+      "frameHex": "FEDCBA 00 02 0007 00 02 04 07 00 80 00 EF",
+      "expectedLeft": 0,
+      "expectedLeftCharging": false,
+      "expectedRight": 0,
+      "expectedRightCharging": true,
+      "expectedCase": 0,
+      "expectedCaseCharging": false,
+      "expectedError": false
+    },
+    {
+      "name": "rejected_status",
+      "expectedSequence": 1,
+      "frameHex": "FEDCBA 00 02 0002 01 01 EF",
+      "expectedLeft": null,
+      "expectedLeftCharging": false,
+      "expectedRight": null,
+      "expectedRightCharging": false,
+      "expectedCase": null,
+      "expectedCaseCharging": false,
+      "expectedError": true
+    },
+    {
+      "name": "missing_battery_attribute",
+      "expectedSequence": 3,
+      "frameHex": "FEDCBA 00 02 0005 00 03 02 09 42 EF",
+      "expectedLeft": null,
+      "expectedLeftCharging": false,
+      "expectedRight": null,
+      "expectedRightCharging": false,
+      "expectedCase": null,
+      "expectedCaseCharging": false,
+      "expectedError": true
+    }
+  ],
+  "garbagePrefixedFrame": {
+    "streamHex": "01 02 FE FE DC FEDCBA 00 0E 0002 00 2A EF",
+    "expectedFlags": 0,
+    "expectedOpcode": 14,
+    "expectedBodyHex": "002A"
+  }
+}

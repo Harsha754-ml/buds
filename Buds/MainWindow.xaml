@@ -4,250 +4,70 @@
         Title="Buds"
         Width="460" Height="820"
         MinWidth="400" MinHeight="640"
-        Background="#0F1317"
-        Foreground="#F1F5F0"
+        Background="{StaticResource BudsBg}"
+        Foreground="{StaticResource BudsInk}"
         FontFamily="Segoe UI Variable Text, Segoe UI"
         WindowStartupLocation="CenterScreen">
   <Window.Resources>
-    <SolidColorBrush x:Key="Bg" Color="#0F1317"/>
-    <SolidColorBrush x:Key="Card" Color="#181E25"/>
-    <SolidColorBrush x:Key="CardElevated" Color="#212933"/>
-    <SolidColorBrush x:Key="Line" Color="#2A333E"/>
-    <SolidColorBrush x:Key="Ink" Color="#F1F5F0"/>
-    <SolidColorBrush x:Key="Muted" Color="#92A09A"/>
-    <SolidColorBrush x:Key="Lime" Color="#D0F967"/>
-    <SolidColorBrush x:Key="LimeSoft" Color="#263114"/>
-    <SolidColorBrush x:Key="Mint" Color="#7CE0B5"/>
-
-    <Style TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-      <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
-
-    <Style x:Key="PillButton" TargetType="Button">
-      <Setter Property="Background" Value="{StaticResource CardElevated}"/>
-      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="14,10"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd"
-                    Background="{TemplateBinding Background}"
-                    BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}"
-                    CornerRadius="14"
-                    Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#2B3542"/>
-              </Trigger>
-              <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#34404F"/>
-              </Trigger>
-              <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-
-    <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource PillButton}">
-      <Setter Property="Background" Value="{StaticResource Lime}"/>
-      <Setter Property="Foreground" Value="#141908"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd"
-                    Background="{TemplateBinding Background}"
-                    CornerRadius="14"
-                    Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#DBFA87"/>
-              </Trigger>
-              <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#BDE455"/>
-              </Trigger>
-              <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-
-    <Style TargetType="CheckBox">
-      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-
-    <Style x:Key="DarkComboItem" TargetType="ComboBoxItem">
-      <Setter Property="Background" Value="#1C222A"/>
-      <Setter Property="Foreground" Value="#F1F5F0"/>
-      <Setter Property="Padding" Value="12,9"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="ComboBoxItem">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-              <ContentPresenter/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsHighlighted" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#2B3542"/>
-              </Trigger>
-              <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#263114"/>
-                <Setter Property="Foreground" Value="#D0F967"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-
-    <Style x:Key="DarkCombo" TargetType="ComboBox">
-      <Setter Property="Background" Value="{StaticResource CardElevated}"/>
-      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="12,8"/>
-      <Setter Property="MinHeight" Value="40"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="ItemContainerStyle" Value="{StaticResource DarkComboItem}"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="ComboBox">
-            <Grid>
-              <ToggleButton x:Name="ToggleButton"
-                            Focusable="False"
-                            IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                            ClickMode="Press"
-                            Cursor="Hand">
-                <ToggleButton.Template>
-                  <ControlTemplate TargetType="ToggleButton">
-                    <Border Background="#212933" BorderBrush="#2A333E" BorderThickness="1" CornerRadius="12" Padding="12,9">
-                      <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="▾" Foreground="#92A09A" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                        <ContentPresenter/>
-                      </DockPanel>
-                    </Border>
-                  </ControlTemplate>
-                </ToggleButton.Template>
-                <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
-                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                  ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
-                                  VerticalAlignment="Center"
-                                  HorizontalAlignment="Left"/>
-              </ToggleButton>
-              <Popup x:Name="Popup"
-                     Placement="Bottom"
-                     IsOpen="{TemplateBinding IsDropDownOpen}"
-                     AllowsTransparency="True"
-                     Focusable="False"
-                     PopupAnimation="Fade">
-                <Border Background="#1C222A"
-                        BorderBrush="#2A333E"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        Margin="0,4,0,0"
-                        MinWidth="{TemplateBinding ActualWidth}"
-                        MaxHeight="{TemplateBinding MaxDropDownHeight}">
-                  <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
-                  </ScrollViewer>
-                </Border>
-              </Popup>
-            </Grid>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-
-    <Style TargetType="Slider">
-      <Setter Property="Foreground" Value="{StaticResource Lime}"/>
-      <Setter Property="Background" Value="#2A333E"/>
-      <Setter Property="IsMoveToPointEnabled" Value="True"/>
-    </Style>
+    <BooleanToVisibilityConverter x:Key="BoolToVis"/>
   </Window.Resources>
 
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="22,20,22,24">
 
-      <!-- Header -->
+      <!-- Clean header without version badge -->
       <DockPanel LastChildFill="False" Margin="0,0,0,18">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Image Source="logo.png" Width="28" Height="28" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-          <TextBlock Text="BUDS" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+          <Image Source="logo.png" Width="26" Height="26" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="Buds" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </StackPanel>
-        <Border DockPanel.Dock="Right" Background="{StaticResource LimeSoft}" CornerRadius="10" Padding="10,4" VerticalAlignment="Center">
-          <TextBlock Text="UNIVERSAL · v0.2" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Lime}"/>
-        </Border>
+        <Button DockPanel.Dock="Right" Content="Refresh" Style="{StaticResource BudsSecondaryButton}" Padding="12,6" Click="Refresh_Click"/>
       </DockPanel>
 
-      <!-- Hero Device Card -->
-      <Border Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="24" Padding="20">
+      <!-- Active device surface -->
+      <Border Background="{StaticResource BudsSurface}" BorderBrush="{StaticResource BudsBorder}" BorderThickness="1" CornerRadius="18" Padding="20">
         <StackPanel>
           <DockPanel LastChildFill="False">
-            <TextBlock Text="ACTIVE EARBUDS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Muted}"/>
-            <Border x:Name="BrandBadge" DockPanel.Dock="Right" Background="{StaticResource CardElevated}" CornerRadius="8" Padding="8,3">
-              <TextBlock x:Name="BrandText" Text="Universal Audio" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource Mint}"/>
-            </Border>
+            <TextBlock Text="{Binding BrandLabel}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource BudsMuted}"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding CompatibilityText}" FontSize="11" Foreground="{StaticResource BudsSuccess}"/>
           </DockPanel>
 
-          <Border Background="#13181E" BorderBrush="#232B35" BorderThickness="1" CornerRadius="20" Height="132" Margin="0,14,0,14">
+          <Border Background="{StaticResource BudsElevated}" BorderBrush="{StaticResource BudsBorder}" BorderThickness="1" CornerRadius="14" Height="118" Margin="0,14,0,14">
             <Grid>
-              <Image x:Name="FallbackLogo" Source="logo.png" Width="82" Height="82" Opacity="0.9" RenderOptions.BitmapScalingMode="HighQuality"/>
-              <Image x:Name="DeviceImage" Width="116" Height="116" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Image x:Name="FallbackLogo" Source="logo.png" Width="64" Height="64" Opacity="0.88" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Image Source="{Binding DeviceThumbnail}" Width="100" Height="100" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
             </Grid>
           </Border>
 
-          <TextBlock x:Name="DeviceName" Text="Looking for earbuds…" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"/>
+          <TextBlock Text="{Binding DeviceName}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"/>
 
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,14">
-            <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#66736E" VerticalAlignment="Center" Margin="0,0,7,0"/>
-            <TextBlock x:Name="DeviceStatus" Text="Scanning paired Bluetooth audio devices" FontSize="12" Foreground="{StaticResource Muted}"/>
+            <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource BudsMuted}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+            <TextBlock Text="{Binding DeviceStatus}" FontSize="12" Foreground="{StaticResource BudsMuted}"/>
           </StackPanel>
 
-          <ComboBox x:Name="DevicePicker" Style="{StaticResource DarkCombo}" SelectionChanged="DevicePicker_SelectionChanged" DisplayMemberPath="Label"/>
+          <ComboBox x:Name="DevicePicker" Style="{StaticResource BudsComboBox}" SelectionChanged="DevicePicker_SelectionChanged" DisplayMemberPath="Label"/>
 
-          <CheckBox x:Name="ShowAllToggle" Content="Show all paired Bluetooth devices (beyond audio)" Margin="2,10,0,0" Checked="ShowAllToggle_Changed" Unchecked="ShowAllToggle_Changed"/>
+          <CheckBox Content="Show all paired Bluetooth devices" IsChecked="{Binding ShowAllDevices}" Checked="ShowAllToggle_Changed" Unchecked="ShowAllToggle_Changed" Margin="2,10,0,0"/>
 
-          <Rectangle Height="1" Fill="{StaticResource Line}" Margin="0,16"/>
+          <Rectangle Height="1" Fill="{StaticResource BudsBorder}" Margin="0,16"/>
 
-          <!-- Primary Aggregate Battery -->
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-              <TextBlock Text="BATTERY" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="Bold"/>
-              <TextBlock x:Name="BatteryDetail" Text="Checks Windows, HFP, BLE GATT, and RCSP." Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,10,0"/>
+              <TextBlock Text="{Binding BatteryDetail}" Foreground="{StaticResource BudsMuted}" FontSize="12" Margin="0,0,12,0"/>
+              <TextBlock Text="{Binding LastUpdatedText}" Foreground="{StaticResource BudsMuted}" FontSize="11" Margin="0,3,0,0"/>
             </StackPanel>
-            <TextBlock x:Name="BatteryText" Grid.Column="1" Text="—" FontSize="32" FontWeight="Bold" Foreground="{StaticResource Lime}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BatteryReadout" Grid.Column="1" Text="{Binding BatteryText}" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource BudsAccent}" VerticalAlignment="Center"/>
           </Grid>
 
-          <!-- Battery Progress Bar -->
-          <ProgressBar x:Name="BatteryBar" Minimum="0" Maximum="100" Value="0" Height="6" Margin="0,10,0,0" Background="#252E38" Foreground="{StaticResource Lime}" BorderThickness="0"/>
+          <ProgressBar x:Name="BatteryBar" Minimum="0" Maximum="100" Value="{Binding BatteryPercentValue}" Height="5" Margin="0,10,0,0" Background="#222830" Foreground="{StaticResource BudsAccent}" BorderThickness="0"/>
 
-          <!-- Split Battery Cards (L / R / Case) -->
-          <Grid x:Name="SplitBatteryGrid" Margin="0,14,0,0" Visibility="Collapsed">
+          <!-- Split battery only when real split telemetry is reported -->
+          <Grid Margin="0,14,0,0" Visibility="{Binding HasSplitBattery, Converter={StaticResource BoolToVis}}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="8"/>
@@ -255,61 +75,71 @@
               <ColumnDefinition Width="8"/>
               <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border Background="{StaticResource CardElevated}" CornerRadius="14" Padding="10">
+            <Border Background="{StaticResource BudsElevated}" BorderBrush="{StaticResource BudsBorder}" BorderThickness="1" CornerRadius="12" Padding="10">
               <StackPanel HorizontalAlignment="Center">
-                <TextBlock Text="LEFT" FontSize="9" FontWeight="Bold" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="LeftBatteryText" Text="—" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                <TextBlock Text="Left" FontSize="11" Foreground="{StaticResource BudsMuted}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding LeftBattery}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,2,0,0"/>
               </StackPanel>
             </Border>
-            <Border Grid.Column="2" Background="{StaticResource CardElevated}" CornerRadius="14" Padding="10">
+            <Border Grid.Column="2" Background="{StaticResource BudsElevated}" BorderBrush="{StaticResource BudsBorder}" BorderThickness="1" CornerRadius="12" Padding="10">
               <StackPanel HorizontalAlignment="Center">
-                <TextBlock Text="RIGHT" FontSize="9" FontWeight="Bold" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="RightBatteryText" Text="—" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                <TextBlock Text="Right" FontSize="11" Foreground="{StaticResource BudsMuted}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding RightBattery}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,2,0,0"/>
               </StackPanel>
             </Border>
-            <Border Grid.Column="4" Background="{StaticResource CardElevated}" CornerRadius="14" Padding="10">
+            <Border Grid.Column="4" Background="{StaticResource BudsElevated}" BorderBrush="{StaticResource BudsBorder}" BorderThickness="1" CornerRadius="12" Padding="10">
               <StackPanel HorizontalAlignment="Center">
-                <TextBlock Text="CASE" FontSize="9" FontWeight="Bold" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="CaseBatteryText" Text="—" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                <TextBlock Text="Case" FontSize="11" Foreground="{StaticResource BudsMuted}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding CaseBattery}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,2,0,0"/>
               </StackPanel>
             </Border>
           </Grid>
         </StackPanel>
       </Border>
 
-      <!-- Volume Card -->
-      <Border Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="24" Padding="20" Margin="0,12,0,0">
+      <!-- Default audio output -->
+      <Border Background="{StaticResource BudsSurface}" BorderBrush="{StaticResource BudsBorder}" BorderThickness="1" CornerRadius="16" Padding="18" Margin="0,12,0,0">
         <StackPanel>
           <DockPanel LastChildFill="False">
-            <TextBlock Text="OUTPUT VOLUME" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-              <Button x:Name="MuteButton" Content="Mute" Style="{StaticResource PillButton}" Padding="10,4" FontSize="11" Margin="0,0,10,0" Click="Mute_Click"/>
-              <TextBlock x:Name="VolumeText" Text="—" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+            <StackPanel>
+              <TextBlock Text="Default media output" FontSize="11" Foreground="{StaticResource BudsMuted}"/>
+              <TextBlock Text="{Binding OutputName}" FontSize="13" FontWeight="Medium" Margin="0,2,0,0"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Content="{Binding MuteLabel}" Style="{StaticResource BudsSecondaryButton}" Padding="10,4" FontSize="11" Margin="0,0,10,0" IsEnabled="{Binding IsVolumeEnabled}" Click="Mute_Click"/>
+              <TextBlock Text="{Binding VolumeText}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
           </DockPanel>
-          <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" ValueChanged="VolumeSlider_ValueChanged" Margin="0,14,0,8"/>
-          <TextBlock x:Name="OutputName" Text="Controls the default Windows audio output." Foreground="{StaticResource Muted}" FontSize="12"/>
+          <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" Value="{Binding VolumeValue}" IsEnabled="{Binding IsVolumeEnabled}" IsMoveToPointEnabled="True" ValueChanged="VolumeSlider_ValueChanged" Margin="0,12,0,0"/>
         </StackPanel>
       </Border>
 
-      <!-- Actions -->
-      <Button x:Name="ProbeButton" Content="Check split battery / GATT" Style="{StaticResource PrimaryButton}" Click="Probe_Click" Margin="0,12,0,0"/>
-      <TextBlock x:Name="ProbeStatus" Text="Probes RCSP, SPP, and BLE GATT (0x180F) read-only." FontSize="11" Foreground="{StaticResource Muted}" Margin="4,8,4,0"/>
+      <!-- Protocol Lab & System shortcuts -->
+      <Border Background="{StaticResource BudsSurface}" BorderBrush="{StaticResource BudsBorder}" BorderThickness="1" CornerRadius="16" Padding="18" Margin="0,12,0,0">
+        <StackPanel>
+          <TextBlock Text="Diagnostics" FontSize="14" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding ProbeStatus}" FontSize="12" Foreground="{StaticResource BudsMuted}" Margin="0,4,0,10"/>
+          <CheckBox Content="Allow experimental RCSP probe (Lab override)" IsChecked="{Binding AllowExperimentalRcsp}" Margin="0,0,0,10"/>
+          <Button x:Name="ProbeButton" Content="Run read-only probe" Style="{StaticResource BudsPrimaryButton}" Click="Probe_Click"/>
+          <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition/>
+              <ColumnDefinition Width="8"/>
+              <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <Button Content="Bluetooth settings" Style="{StaticResource BudsSecondaryButton}" Click="Bluetooth_Click"/>
+            <Button Grid.Column="2" Content="Sound settings" Style="{StaticResource BudsSecondaryButton}" Click="Sound_Click"/>
+          </Grid>
+        </StackPanel>
+      </Border>
 
-      <Grid Margin="0,12,0,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition/>
-          <ColumnDefinition Width="8"/>
-          <ColumnDefinition/>
-          <ColumnDefinition Width="8"/>
-          <ColumnDefinition/>
-        </Grid.ColumnDefinitions>
-        <Button Content="↻  Refresh" Style="{StaticResource PillButton}" Click="Refresh_Click"/>
-        <Button Grid.Column="2" Content="Bluetooth ↗" Style="{StaticResource PillButton}" Click="Bluetooth_Click"/>
-        <Button Grid.Column="4" Content="Sound ↗" Style="{StaticResource PillButton}" Click="Sound_Click"/>
-      </Grid>
-
-      <TextBlock x:Name="Footer" Text="Universal mode: detects all Bluetooth earphones &amp; headphones." Foreground="#6F7D77" FontSize="11" Margin="4,14,4,0" HorizontalAlignment="Center" TextAlignment="Center"/>
+      <!-- About section (version moved out of header) -->
+      <Expander Header="About Buds" Foreground="{StaticResource BudsMuted}" Margin="4,14,4,0" FontSize="12">
+        <StackPanel Margin="4,8,4,0">
+          <TextBlock Text="{Binding AppVersion, StringFormat=Version {0}}" FontSize="12" Foreground="{StaticResource BudsInk}"/>
+          <TextBlock Text="Local-first, offline-first, MIT-licensed. No telemetry, ads, or accounts. Initial hardware verification target: Redmi Buds 4 Active." FontSize="11" Foreground="{StaticResource BudsMuted}" Margin="0,4,0,0"/>
+        </StackPanel>
+      </Expander>
     </StackPanel>
   </ScrollViewer>
 </Window>

@@ -8,10 +8,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.2.0</Version>
+    <Version>1.0.0</Version>
     <AssemblyTitle>Buds</AssemblyTitle>
-    <Product>Buds — Universal Earbuds Companion</Product>
-    <Description>Universal Bluetooth earbuds companion for Windows with multi-layer battery detection and audio controls.</Description>
+    <Product>Buds</Product>
+    <Description>Local-first universal Bluetooth earbuds and headphones companion for Windows.</Description>
     <TieredCompilation>true</TieredCompilation>
     <TieredPGO>true</TieredPGO>
   </PropertyGroup>

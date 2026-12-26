@@ -1,5 +1,6 @@
 package com.harsha.buds
 
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -7,38 +8,46 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import com.harsha.buds.audio.AudioLabController
-import com.harsha.buds.bluetooth.BudsBluetoothManager
+import androidx.activity.viewModels
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import com.harsha.buds.ui.BudsApp
+import com.harsha.buds.ui.BudsViewModel
 
 class MainActivity : ComponentActivity() {
-    private lateinit var btManager: BudsBluetoothManager
-    private lateinit var audioController: AudioLabController
+    private val viewModel: BudsViewModel by viewModels()
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        btManager.start()
-        audioController.refreshAudioState()
+        viewModel.refreshAll()
     }
 
+    private val enableBluetoothLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.refreshAll()
+    }
+
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        btManager = BudsBluetoothManager(applicationContext)
-        audioController = AudioLabController(applicationContext)
-
-        if (!btManager.hasRequiredPermissions()) {
-            permissionLauncher.launch(btManager.requiredPermissions())
-        }
-
         setContent {
+            val windowSizeClass = calculateWindowSizeClass(this)
             BudsApp(
-                btManager = btManager,
-                audioController = audioController,
+                viewModel = viewModel,
+                widthSizeClass = windowSizeClass.widthSizeClass,
                 onRequestPermissions = {
-                    permissionLauncher.launch(btManager.requiredPermissions())
+                    permissionLauncher.launch(viewModel.bluetooth.requiredAllPermissions())
+                },
+                onEnableBluetooth = {
+                    runCatching {
+                        enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                    }.onFailure {
+                        runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                    }
                 },
                 onOpenBluetoothSettings = {
                     runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
@@ -49,13 +58,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        btManager.start()
-        audioController.start()
+        viewModel.startServices()
     }
 
     override fun onStop() {
-        btManager.stop()
-        audioController.stop()
+        viewModel.stopServices()
         super.onStop()
     }
 }

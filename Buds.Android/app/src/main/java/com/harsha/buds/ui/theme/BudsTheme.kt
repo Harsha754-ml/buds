@@ -1,100 +1,116 @@
 package com.harsha.buds.ui.theme
 
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.harsha.buds.data.ThemeMode
 
-// Grounded in Buds logo.png (obsidian slate squircle + electric acid-lime earbuds)
-// Token roles follow Material Design 3 Expressive (hamen/material-3-skill).
-val BudsLime = Color(0xFFD0F967)
-val BudsLimeDeep = Color(0xFF4A6600)
-val BudsMint = Color(0xFF7CE0B5)
-val BudsCoral = Color(0xFFFF6B6B)
-val BudsAmber = Color(0xFFFFC857)
+// Buds Design System — instrument-grade color tokens
+val BudsAccentDark = Color(0xFFD0F967)
+val BudsAccentLight = Color(0xFF3F5E00)
+val BudsSuccess = Color(0xFF7CE0B5)
+val BudsSuccessLight = Color(0xFF0E6B4B)
+val BudsWarning = Color(0xFFF5B942)
+val BudsWarningLight = Color(0xFF8C5B00)
+val BudsError = Color(0xFFFF6B6B)
+val BudsErrorLight = Color(0xFFB3261E)
+
+val LocalReducedMotion = staticCompositionLocalOf { false }
 
 private val BudsDarkScheme = darkColorScheme(
-    primary = BudsLime,
-    onPrimary = Color(0xFF141908),
-    primaryContainer = Color(0xFF283412),
+    primary = BudsAccentDark,
+    onPrimary = Color(0xFF121806),
+    primaryContainer = Color(0xFF232E10),
     onPrimaryContainer = Color(0xFFDCFA8D),
-    secondary = BudsMint,
-    onSecondary = Color(0xFF0A241A),
-    secondaryContainer = Color(0xFF17352A),
-    onSecondaryContainer = Color(0xFFA7F0CE),
-    tertiary = Color(0xFFAFC8FF),
-    error = BudsCoral,
-    onError = Color(0xFF2D0606),
-    background = Color(0xFF0F1317),
+    secondary = BudsSuccess,
+    onSecondary = Color(0xFF072318),
+    secondaryContainer = Color(0xFF132D23),
+    onSecondaryContainer = Color(0xFFA4ECD0),
+    tertiary = Color(0xFF9EB4C8),
+    error = BudsError,
+    onError = Color(0xFF2B0707),
+    background = Color(0xFF0D1014),
     onBackground = Color(0xFFF1F5F0),
-    surface = Color(0xFF0F1317),
+    surface = Color(0xFF0D1014),
     onSurface = Color(0xFFF1F5F0),
-    onSurfaceVariant = Color(0xFF96A49E),
-    surfaceContainerLowest = Color(0xFF0B0E12),
-    surfaceContainerLow = Color(0xFF151A20),
-    surfaceContainer = Color(0xFF1A2128),
-    surfaceContainerHigh = Color(0xFF222A33),
-    surfaceContainerHighest = Color(0xFF2C3540),
-    outline = Color(0xFF39444F),
-    outlineVariant = Color(0xFF252E37)
+    onSurfaceVariant = Color(0xFF98A3AD),
+    surfaceContainerLowest = Color(0xFF090B0E),
+    surfaceContainerLow = Color(0xFF15191F),
+    surfaceContainer = Color(0xFF15191F),
+    surfaceContainerHigh = Color(0xFF191E24),
+    surfaceContainerHighest = Color(0xFF222830),
+    outline = Color(0xFF313943),
+    outlineVariant = Color(0xFF222831)
 )
 
 private val BudsLightScheme = lightColorScheme(
-    primary = BudsLimeDeep,
+    primary = BudsAccentLight,
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = BudsLime,
-    onPrimaryContainer = Color(0xFF141908),
-    secondary = Color(0xFF1B7A58),
+    primaryContainer = Color(0xFFE3F5B0),
+    onPrimaryContainer = Color(0xFF192400),
+    secondary = BudsSuccessLight,
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFC5F2DF),
+    secondaryContainer = Color(0xFFCFF3E4),
     onSecondaryContainer = Color(0xFF062C1E),
-    error = Color(0xFFC62828),
+    tertiary = Color(0xFF475C6E),
+    error = BudsErrorLight,
     onError = Color(0xFFFFFFFF),
-    background = Color(0xFFF3F5F1),
-    onBackground = Color(0xFF161B18),
-    surface = Color(0xFFF3F5F1),
-    onSurface = Color(0xFF161B18),
-    onSurfaceVariant = Color(0xFF56635D),
+    background = Color(0xFFF4F5F2),
+    onBackground = Color(0xFF111519),
+    surface = Color(0xFFF4F5F2),
+    onSurface = Color(0xFF111519),
+    onSurfaceVariant = Color(0xFF535D66),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFEAEEE8),
-    surfaceContainerHigh = Color(0xFFE1E6DF),
-    surfaceContainerHighest = Color(0xFFD7DDD5),
-    outline = Color(0xFFB7C1B8),
-    outlineVariant = Color(0xFFDCE2DB)
+    surfaceContainer = Color(0xFFECEFE9),
+    surfaceContainerHigh = Color(0xFFE5E9E2),
+    surfaceContainerHighest = Color(0xFFDADFE0),
+    outline = Color(0xFFC3C9CF),
+    outlineVariant = Color(0xFFDCE0E5)
 )
 
 private val BudsTypography = Typography(
     displaySmall = TextStyle(
-        fontSize = 36.sp,
-        lineHeight = 40.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.8).sp,
+        fontSize = 38.sp,
+        lineHeight = 42.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-1.0).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineSmall = TextStyle(
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        fontWeight = FontWeight.SemiBold
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.2).sp
     ),
     titleMedium = TextStyle(
         fontSize = 15.sp,
-        lineHeight = 21.sp,
-        fontWeight = FontWeight.SemiBold
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium
     ),
     bodyMedium = TextStyle(
         fontSize = 14.sp,
@@ -107,36 +123,61 @@ private val BudsTypography = Typography(
         fontWeight = FontWeight.Normal
     ),
     labelMedium = TextStyle(
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.6.sp
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium
     ),
     labelSmall = TextStyle(
-        fontSize = 10.sp,
-        lineHeight = 12.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.Medium,
+        fontFeatureSettings = "tnum"
     )
 )
 
+// Restrained corner radii for listening-instrument discipline
 private val BudsShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp)
 )
+
+fun isSystemReducedMotion(context: Context): Boolean = runCatching {
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+}.getOrDefault(false)
 
 @Composable
 fun BudsTheme(
-    darkTheme: Boolean = true,
+    themeMode: ThemeMode = ThemeMode.DARK,
+    dynamicColors: Boolean = false,
+    reducedMotionOverride: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) BudsDarkScheme else BudsLightScheme,
-        typography = BudsTypography,
-        shapes = BudsShapes,
-        content = content
-    )
+    val context = LocalContext.current
+    val darkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
+
+    val colorScheme = when {
+        dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> BudsDarkScheme
+        else -> BudsLightScheme
+    }
+
+    val reducedMotion = reducedMotionOverride || isSystemReducedMotion(context)
+
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = BudsTypography,
+            shapes = BudsShapes,
+            content = content
+        )
+    }
 }

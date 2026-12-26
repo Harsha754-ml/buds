@@ -9,55 +9,87 @@ using Windows.Storage.Streams;
 
 namespace Buds;
 
-internal sealed record ProbeResult(string Message, SplitBatteryReport? SplitBattery = null, string? Protocol = null);
+internal sealed record ProbeResult(
+    ProbeStage Stage,
+    string Message,
+    SplitBatteryReport? SplitBattery = null,
+    string? Protocol = null);
 
 /// <summary>
 /// Read-only multi-channel split-battery probe.
-/// Tries Xiaomi/Redmi RCSP and standard SPP RFCOMM UUIDs, then falls back cleanly.
+/// Strictly gates RCSP frames so they are never sent to arbitrary generic SPP devices unless explicitly overridden.
 /// </summary>
 internal static class DeviceSnapshot
 {
     private const int MaxBufferedBytes = 8192;
     private static readonly ConcurrentDictionary<string, Guid> CachedWorkingUuid = new();
 
-    internal static async Task<ProbeResult> ReadAsync(string deviceId, CancellationToken cancellationToken)
+    internal static async Task<ProbeResult> ReadAsync(
+        string deviceId,
+        bool explicitLabOverride,
+        CancellationToken cancellationToken)
     {
         using var device = await BluetoothDevice.FromIdAsync(deviceId).AsTask(cancellationToken);
-        if (device == null) return new ProbeResult("Device is no longer available.");
+        if (device == null)
+            return new ProbeResult(ProbeStage.Unsupported, "Device is no longer available.");
 
-        var candidateUuids = GetPrioritizedUuids(deviceId);
+        // Read BLE Battery Service (0x180F / 0x2A19) first as a safe standard check.
+        var gatt = await WindowsBattery.ReadBleGattBatteryAsync(device.BluetoothAddress, cancellationToken);
+
+        // Query advertised RFCOMM RCSP UUID safely.
+        var foundUuids = new List<Guid>();
         RfcommDeviceService? service = null;
         Guid selectedUuid = Guid.Empty;
 
-        foreach (var uuid in candidateUuids)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            var rcspResult = await device
+                .GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(CompatibilityRegistry.RcspServiceUuid), BluetoothCacheMode.Uncached)
+                .AsTask(cancellationToken);
+            if (rcspResult.Services.Count > 0)
+            {
+                foundUuids.Add(CompatibilityRegistry.RcspServiceUuid);
+                service = rcspResult.Services[0];
+                selectedUuid = CompatibilityRegistry.RcspServiceUuid;
+                foreach (var other in rcspResult.Services.Skip(1)) other.Dispose();
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) { Debug.WriteLine($"RCSP UUID lookup unavailable: {ex.Message}"); }
+
+        bool canProbeRcsp = CompatibilityRegistry.CanProbeRcsp(device.Name, foundUuids, explicitLabOverride);
+
+        if (service == null && explicitLabOverride && canProbeRcsp)
+        {
             try
             {
-                var result = await device
-                    .GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(uuid), BluetoothCacheMode.Uncached)
+                var sppResult = await device
+                    .GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(CompatibilityRegistry.SppServiceUuid), BluetoothCacheMode.Uncached)
                     .AsTask(cancellationToken);
-
-                if (result.Services.Count == 0) continue;
-                service = result.Services[0];
-                selectedUuid = uuid;
-                foreach (var other in result.Services.Skip(1)) other.Dispose();
-                break;
+                if (sppResult.Services.Count > 0)
+                {
+                    service = sppResult.Services[0];
+                    selectedUuid = CompatibilityRegistry.SppServiceUuid;
+                    foreach (var other in sppResult.Services.Skip(1)) other.Dispose();
+                }
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"RFCOMM UUID {uuid} unavailable: {ex.Message}");
-            }
+            catch (Exception ex) { Debug.WriteLine($"SPP lookup unavailable: {ex.Message}"); }
         }
 
         if (service == null)
         {
-            var gatt = await WindowsBattery.ReadBleGattBatteryAsync(device.BluetoothAddress, cancellationToken);
             if (gatt != null)
-                return new ProbeResult($"BLE GATT reported {gatt.Percent}% (no split RCSP channel).", Protocol: gatt.Source);
+                return new ProbeResult(ProbeStage.Completed, $"BLE Battery Service reported {gatt.Percent}%.", Protocol: gatt.Source);
+            return new ProbeResult(ProbeStage.Unsupported, "No verified split-battery control channel found. Standard Windows/HFP battery remains active.");
+        }
 
-            return new ProbeResult("No split-battery control channel found. Standard Windows/HFP battery remains active.");
+        if (!canProbeRcsp)
+        {
+            service.Dispose();
+            if (gatt != null)
+                return new ProbeResult(ProbeStage.Completed, $"BLE Battery Service reported {gatt.Percent}% (RCSP skipped: not verified).", Protocol: gatt.Source);
+            return new ProbeResult(ProbeStage.Unsupported, "RCSP skipped: device is not verified for RCSP.");
         }
 
         using (service)
@@ -103,28 +135,21 @@ internal static class DeviceSnapshot
                     {
                         CachedWorkingUuid[deviceId] = selectedUuid;
                         if (report != null)
-                            return new ProbeResult(report.FormatSummary(), report, "RFCOMM RCSP");
-                        return new ProbeResult(error ?? "Control channel responded without split battery fields.", Protocol: "RFCOMM");
+                            return new ProbeResult(ProbeStage.Completed, report.FormatSummary(), report, "RFCOMM RCSP");
+                        return new ProbeResult(ProbeStage.Unsupported, error ?? "Control channel responded without split battery fields.", Protocol: "RFCOMM");
                     }
                 }
 
-                // Compact remaining unread bytes to the start of the scratch buffer.
                 int unread = (int)buffer.Length;
                 if (unread > 0 && unread < buffered)
-                {
                     buffer.CopyTo(scratch.AsSpan(0, unread));
-                }
                 buffered = unread;
             }
 
-            return new ProbeResult("No split-battery response from this device (standard battery remains active).");
-        }
-    }
+            if (gatt != null)
+                return new ProbeResult(ProbeStage.Completed, $"BLE Battery Service reported {gatt.Percent}% (no RCSP response).", Protocol: gatt.Source);
 
-    private static IEnumerable<Guid> GetPrioritizedUuids(string deviceId)
-    {
-        if (CachedWorkingUuid.TryGetValue(deviceId, out var preferred))
-            return new[] { preferred }.Concat(RcspProtocol.CandidateRfcommUuids.Where(u => u != preferred));
-        return RcspProtocol.CandidateRfcommUuids;
+            return new ProbeResult(ProbeStage.TimedOut, "No split-battery response from this device.");
+        }
     }
 }

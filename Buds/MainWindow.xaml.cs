@@ -1,12 +1,12 @@
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Buds.Core;
+using Buds.ViewModels;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
 using Windows.Storage.Streams;
@@ -23,10 +23,11 @@ public partial class MainWindow : Window
     ];
 
     private static readonly SolidColorBrush ConnectedBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x7C, 0xE0, 0xB5)));
-    private static readonly SolidColorBrush DisconnectedBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x66, 0x73, 0x6E)));
-    private static readonly SolidColorBrush LowBatteryBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B)));
-    private static readonly SolidColorBrush NormalBatteryBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xD0, 0xF9, 0x67)));
+    private static readonly SolidColorBrush DisconnectedBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x98, 0xA3, 0xAD)));
+    private static readonly SolidColorBrush LowBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B)));
+    private static readonly SolidColorBrush AccentBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xD0, 0xF9, 0x67)));
 
+    private readonly MainViewModel vm = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(15) };
     private readonly Dictionary<string, BitmapImage?> thumbnailCache = new(StringComparer.Ordinal);
 
@@ -40,14 +41,10 @@ public partial class MainWindow : Window
     private List<DeviceChoice> lastChoices = [];
     private CancellationTokenSource? activeLoadCts;
 
-    private sealed record DeviceChoice(DeviceInformation Info, bool Connected, string Brand)
-    {
-        public string Label => $"{Info.Name}  ·  {(Connected ? "Connected" : "Paired")}";
-    }
-
     public MainWindow()
     {
         InitializeComponent();
+        DataContext = vm;
         Loaded += async (_, _) => { UpdateVolume(); await RefreshDevices(); timer.Start(); };
         timer.Tick += async (_, _) => { UpdateVolume(); await RefreshDevices(); };
         Closed += (_, _) =>
@@ -59,15 +56,10 @@ public partial class MainWindow : Window
         };
     }
 
-    private static SolidColorBrush Freeze(SolidColorBrush brush) { brush.Freeze(); return brush; }
+    private static SolidColorBrush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshDevices();
-
-    private async void ShowAllToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded) return;
-        await RefreshDevices();
-    }
+    private async void ShowAllToggle_Changed(object sender, RoutedEventArgs e) { if (IsLoaded) await RefreshDevices(); }
 
     private async Task RefreshDevices()
     {
@@ -77,41 +69,35 @@ public partial class MainWindow : Window
         {
             var classic = await FindDevices(BluetoothDevice.GetDeviceSelectorFromPairingState(true));
             static bool IsConnected(DeviceInformation d) =>
-                d.Properties.TryGetValue("System.Devices.Aep.IsConnected", out var v) && v is bool connected && connected;
-
-            static uint? GetMajorClass(DeviceInformation d)
-            {
-                if (d.Properties.TryGetValue("System.Devices.Aep.Bluetooth.Cod.Major", out var v) && v != null)
-                {
-                    if (uint.TryParse(v.ToString(), out uint parsed)) return parsed;
-                }
-                return null;
-            }
+                d.Properties.TryGetValue("System.Devices.Aep.IsConnected", out var v) && v is bool c && c;
+            static uint? GetMajorClass(DeviceInformation d) =>
+                d.Properties.TryGetValue("System.Devices.Aep.Bluetooth.Cod.Major", out var v) && v != null && uint.TryParse(v.ToString(), out uint p) ? p : null;
 
             lastDevices = classic.ToList();
-            bool includeAll = ShowAllToggle.IsChecked == true;
-
             var choices = lastDevices
                 .Where(d => !string.IsNullOrWhiteSpace(d.Name))
-                .Where(d => includeAll || DeviceClassifier.IsLikelyAudioDevice(d.Name, GetMajorClass(d)))
+                .Where(d => vm.ShowAllDevices || DeviceClassifier.IsLikelyAudioDevice(d.Name, GetMajorClass(d)))
                 .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(g =>
                 {
                     var best = g.OrderByDescending(IsConnected).First();
-                    return new DeviceChoice(best, g.Any(IsConnected), DeviceClassifier.DetectBrandLabel(best.Name));
+                    return new DeviceChoice(
+                        best,
+                        g.Any(IsConnected),
+                        DeviceClassifier.DetectBrandLabel(best.Name),
+                        CompatibilityRegistry.Match(best.Name));
                 })
                 .OrderByDescending(c => c.Connected)
                 .ThenBy(c => c.Info.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var selectedName = (DevicePicker.SelectedItem as DeviceChoice)?.Info.Name;
+            string? selectedName = (DevicePicker.SelectedItem as DeviceChoice)?.Info.Name;
             var selected = choices.FirstOrDefault(x => userSelected && x.Info.Name == selectedName)
                 ?? choices.FirstOrDefault(x => x.Info.Name == selectedName && x.Connected)
                 ?? choices.FirstOrDefault(x => x.Connected)
                 ?? choices.FirstOrDefault(x => x.Info.Name == selectedName)
                 ?? choices.FirstOrDefault();
 
-            // Avoid re-assigning ItemsSource if list hasn't changed so an open dropdown never flickers.
             bool listChanged = choices.Count != lastChoices.Count
                 || !choices.Zip(lastChoices).All(p => p.First.Info.Id == p.Second.Info.Id && p.First.Connected == p.Second.Connected);
 
@@ -134,9 +120,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            DeviceName.Text = "Couldn’t load devices";
-            DeviceStatus.Text = "Try refreshing or check Bluetooth settings.";
-            Footer.Text = $"Bluetooth error: {ex.Message}";
+            vm.DeviceName = "Could not load Bluetooth devices";
+            vm.DeviceStatus = "Check Bluetooth settings and refresh.";
+            vm.ProbeStatus = $"Bluetooth error: {ex.Message}";
         }
         finally
         {
@@ -146,36 +132,29 @@ public partial class MainWindow : Window
 
     private void ShowEmptyState()
     {
-        BrandText.Text = "Universal Audio";
-        DeviceName.Text = "No earphones found";
-        DeviceStatus.Text = "Pair any Bluetooth earphones in Windows, or toggle “Show all paired devices”.";
+        vm.BrandLabel = "Universal Audio";
+        vm.CompatibilityText = "";
+        vm.DeviceName = "No audio devices found";
+        vm.DeviceStatus = "Pair headphones in Windows or show all paired devices.";
         StatusDot.Fill = DisconnectedBrush;
-        BatteryText.Text = "—";
-        BatteryBar.Value = 0;
-        BatteryDetail.Text = "Waiting for a paired Bluetooth device.";
-        SplitBatteryGrid.Visibility = Visibility.Collapsed;
-        DeviceImage.Source = null;
+        ApplyBattery(null, "Waiting for a paired device.", null);
+        vm.HasSplitBattery = false;
+        vm.DeviceThumbnail = null;
         FallbackLogo.Visibility = Visibility.Visible;
     }
 
     private static async Task<IReadOnlyList<DeviceInformation>> FindDevices(string selector)
     {
-        try
-        {
-            return (await DeviceInformation.FindAllAsync(selector, DeviceProperties)).ToList();
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Extended device properties unavailable: {ex.Message}");
-            return (await DeviceInformation.FindAllAsync(selector)).ToList();
-        }
+        try { return (await DeviceInformation.FindAllAsync(selector, DeviceProperties)).ToList(); }
+        catch { return (await DeviceInformation.FindAllAsync(selector)).ToList(); }
     }
 
     private async void DevicePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (choosing || DevicePicker.SelectedItem is not DeviceChoice choice) return;
         userSelected = true;
-        SplitBatteryGrid.Visibility = Visibility.Collapsed;
+        vm.HasSplitBattery = false;
+        vm.ProbeStatus = "Read-only diagnostics ready.";
         await ShowDevice(choice, lastDevices);
     }
 
@@ -190,88 +169,83 @@ public partial class MainWindow : Window
         try
         {
             var found = selected.Info;
-            BrandText.Text = selected.Brand;
-            DeviceName.Text = found.Name;
-            DeviceStatus.Text = selected.Connected ? "Connected" : "Paired · not connected";
+            vm.BrandLabel = selected.Brand;
+            vm.CompatibilityText = selected.Compatibility.SupportLevel.ToString();
+            vm.DeviceName = found.Name;
+            vm.IsConnected = selected.Connected;
+            vm.DeviceStatus = selected.Connected ? "Connected" : "Paired · disconnected";
             StatusDot.Fill = selected.Connected ? ConnectedBrush : DisconnectedBrush;
-            Footer.Text = "Universal mode: supports any Bluetooth earphone brand.";
 
             await LoadThumbnailCachedAsync(found, myVersion);
             if (myVersion != selectionVersion || ct.IsCancellationRequested) return;
 
-            // Layer 1: Windows System.Devices.BatteryLife property
-            foreach (var item in devices
-                .Where(x => x.Name.Equals(found.Name, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(x => x.Id == found.Id))
+            foreach (var item in devices.Where(x => x.Name.Equals(found.Name, StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.Id == found.Id))
             {
                 if (item.Properties.TryGetValue("System.Devices.BatteryLife", out var battery)
-                    && battery != null
-                    && int.TryParse(battery.ToString(), out int percent)
-                    && percent is >= 0 and <= 100)
+                    && battery != null && int.TryParse(battery.ToString(), out int pct) && pct is >= 0 and <= 100)
                 {
-                    ApplyBattery(percent, "Battery reported by Windows.");
+                    ApplyBattery(pct, "OS battery property", DateTimeOffset.Now);
                     return;
                 }
             }
 
             if (!selected.Connected)
             {
-                ApplyBattery(null, "Connect earbuds to read live battery level.");
+                ApplyBattery(null, "Connect device to read battery.", null);
                 return;
             }
 
             using var classic = await BluetoothDevice.FromIdAsync(found.Id).AsTask(ct);
             if (classic == null || classic.ConnectionStatus != BluetoothConnectionStatus.Connected)
             {
-                ApplyBattery(null, "Battery unavailable while disconnected.");
+                ApplyBattery(null, "Battery unavailable while disconnected.", null);
                 return;
             }
 
-            // Layer 2: Cached DEVPKEY_Bluetooth_Battery across HFP / BTHENUM / BTHLE nodes
-            var hfpResult = await Task.Run(() => WindowsBattery.ReadHandsFreeLevel(classic.BluetoothAddress), ct);
+            var hfp = await Task.Run(() => WindowsBattery.ReadHandsFreeLevel(classic.BluetoothAddress), ct);
             if (myVersion != selectionVersion || ct.IsCancellationRequested) return;
-
-            if (hfpResult != null)
+            if (hfp != null)
             {
-                ApplyBattery(hfpResult.Percent, $"Battery via {hfpResult.Source}.");
+                ApplyBattery(hfp.Percent, $"Source: {hfp.Source}", DateTimeOffset.Now);
                 return;
             }
 
-            // Layer 3: Standard BLE GATT Battery Service (0x180F / 0x2A19) fallback
-            var gattResult = await WindowsBattery.ReadBleGattBatteryAsync(classic.BluetoothAddress, ct);
+            var gatt = await WindowsBattery.ReadBleGattBatteryAsync(classic.BluetoothAddress, ct);
             if (myVersion != selectionVersion || ct.IsCancellationRequested) return;
-
-            if (gattResult != null)
+            if (gatt != null)
             {
-                ApplyBattery(gattResult.Percent, $"Battery via {gattResult.Source}.");
+                ApplyBattery(gatt.Percent, $"Source: {gatt.Source}", DateTimeOffset.Now);
                 return;
             }
 
-            ApplyBattery(null, "Standard battery unavailable. Try “Check split battery / GATT”.");
+            ApplyBattery(null, "Battery unavailable from Windows. Try Diagnostics probe.", null);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             Debug.WriteLine($"ShowDevice error: {ex.Message}");
-            Footer.Text = "Bluetooth info could not be read. Check Windows Bluetooth settings.";
+            vm.ProbeStatus = "Could not read Bluetooth details.";
         }
     }
 
-    private void ApplyBattery(int? percent, string detail)
+    private void ApplyBattery(int? percent, string detail, DateTimeOffset? updatedAt)
     {
-        BatteryDetail.Text = detail;
+        vm.BatteryDetail = detail;
+        vm.LastUpdatedText = updatedAt is DateTimeOffset ts ? $"Updated {ts:HH:mm:ss}" : "";
         if (percent is int p)
         {
-            BatteryText.Text = $"{p}%";
-            BatteryText.Foreground = p <= 20 ? LowBatteryBrush : NormalBatteryBrush;
-            BatteryBar.Foreground = BatteryText.Foreground;
-            BatteryBar.Value = p;
+            vm.BatteryText = $"{p}%";
+            vm.BatteryPercentValue = p;
+            var brush = p <= 20 ? LowBrush : AccentBrush;
+            BatteryReadout.Foreground = brush;
+            BatteryBar.Foreground = brush;
         }
         else
         {
-            BatteryText.Text = "—";
-            BatteryText.Foreground = NormalBatteryBrush;
-            BatteryBar.Value = 0;
+            vm.BatteryText = "—";
+            vm.BatteryPercentValue = 0;
+            BatteryReadout.Foreground = AccentBrush;
+            BatteryBar.Foreground = AccentBrush;
         }
     }
 
@@ -279,11 +253,10 @@ public partial class MainWindow : Window
     {
         if (thumbnailCache.TryGetValue(found.Id, out var cached))
         {
-            DeviceImage.Source = cached;
+            vm.DeviceThumbnail = cached;
             FallbackLogo.Visibility = cached == null ? Visibility.Visible : Visibility.Collapsed;
             return;
         }
-
         BitmapImage? bitmap = null;
         try
         {
@@ -294,28 +267,19 @@ public partial class MainWindow : Window
                 uint length = await reader.LoadAsync((uint)thumbnail.Size);
                 byte[] bytes = new byte[length];
                 reader.ReadBytes(bytes);
-
                 using var stream = new MemoryStream(bytes);
                 bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.StreamSource = stream;
-                bitmap.EndInit();
-                bitmap.Freeze();
+                bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.StreamSource = stream; bitmap.EndInit(); bitmap.Freeze();
             }
         }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Thumbnail unavailable: {ex.Message}");
-        }
+        catch { }
 
-        // Bound cache size.
         if (thumbnailCache.Count > 64) thumbnailCache.Clear();
         thumbnailCache[found.Id] = bitmap;
 
         if (myVersion == selectionVersion)
         {
-            DeviceImage.Source = bitmap;
+            vm.DeviceThumbnail = bitmap;
             FallbackLogo.Visibility = bitmap == null ? Visibility.Visible : Visibility.Collapsed;
         }
     }
@@ -324,37 +288,36 @@ public partial class MainWindow : Window
     {
         if (DevicePicker.SelectedItem is not DeviceChoice selected || !selected.Connected)
         {
-            ProbeStatus.Text = "Connect your earbuds before checking split levels or GATT.";
+            vm.ProbeStatus = "Connect your device before running a probe.";
             return;
         }
 
         ProbeButton.IsEnabled = false;
-        ProbeStatus.Text = "Probing control channel & BLE GATT…";
+        vm.ProbeStatus = "Checking standard BLE Battery and gated RCSP protocol…";
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-            var result = await DeviceSnapshot.ReadAsync(selected.Info.Id, timeout.Token);
-            ProbeStatus.Text = result.Protocol != null ? $"[{result.Protocol}] {result.Message}" : result.Message;
+            var result = await DeviceSnapshot.ReadAsync(selected.Info.Id, vm.AllowExperimentalRcsp, timeout.Token);
+            vm.ProbeStatus = $"[{result.Stage}] {result.Message}";
 
             if (result.SplitBattery is { HasAny: true } split)
             {
-                LeftBatteryText.Text = split.Left.Format();
-                RightBatteryText.Text = split.Right.Format();
-                CaseBatteryText.Text = split.Case.Format();
-                SplitBatteryGrid.Visibility = Visibility.Visible;
+                vm.LeftBattery = split.Left.Format();
+                vm.RightBattery = split.Right.Format();
+                vm.CaseBattery = split.Case.Format();
+                vm.HasSplitBattery = true;
 
                 var best = new[] { split.Left.Percent, split.Right.Percent }.Where(p => p.HasValue).Select(p => p!.Value).ToList();
-                if (best.Count > 0) ApplyBattery(best.Min(), "Split battery read via RFCOMM RCSP.");
+                if (best.Count > 0) ApplyBattery(best.Min(), "Source: RFCOMM RCSP", DateTimeOffset.Now);
             }
         }
         catch (OperationCanceledException)
         {
-            ProbeStatus.Text = "The earbuds did not respond in time (not all brands support RFCOMM RCSP).";
+            vm.ProbeStatus = "[TimedOut] No response in time.";
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Probe error: {ex.Message}");
-            ProbeStatus.Text = "Could not open control channel. Close other companion apps and try again.";
+            vm.ProbeStatus = $"Probe failed: {ex.Message}";
         }
         finally
         {
@@ -369,19 +332,17 @@ public partial class MainWindow : Window
             updatingVolume = true;
             var status = AudioVolume.GetStatus();
             isMuted = status.Muted;
-            VolumeSlider.IsEnabled = true;
-            MuteButton.IsEnabled = true;
-            VolumeSlider.Value = status.Volume * 100.0;
-            VolumeText.Text = isMuted ? "MUTED" : $"{status.Volume * 100.0:0}%";
-            MuteButton.Content = isMuted ? "Unmute" : "Mute";
-            OutputName.Text = status.OutputName;
+            vm.IsVolumeEnabled = true;
+            vm.VolumeValue = status.Volume * 100.0;
+            vm.VolumeText = isMuted ? "Muted" : $"{status.Volume * 100.0:0}%";
+            vm.MuteLabel = isMuted ? "Unmute" : "Mute";
+            vm.OutputName = status.OutputName;
         }
         catch
         {
-            VolumeSlider.IsEnabled = false;
-            MuteButton.IsEnabled = false;
-            VolumeText.Text = "—";
-            OutputName.Text = "No default audio output available";
+            vm.IsVolumeEnabled = false;
+            vm.VolumeText = "—";
+            vm.OutputName = "No default audio output available";
         }
         finally
         {
@@ -399,13 +360,13 @@ public partial class MainWindow : Window
             {
                 AudioVolume.SetMute(false);
                 isMuted = false;
-                MuteButton.Content = "Mute";
+                vm.MuteLabel = "Mute";
             }
-            VolumeText.Text = $"{e.NewValue:0}%";
+            vm.VolumeText = $"{e.NewValue:0}%";
         }
         catch
         {
-            OutputName.Text = "Could not change the output volume";
+            vm.OutputName = "Could not change output volume";
         }
     }
 
@@ -419,14 +380,14 @@ public partial class MainWindow : Window
         }
         catch
         {
-            OutputName.Text = "Could not toggle mute state";
+            vm.OutputName = "Could not toggle mute";
         }
     }
 
     private static void OpenSettings(string uri)
     {
         try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); }
-        catch (Exception ex) { Debug.WriteLine($"Failed to open {uri}: {ex.Message}"); }
+        catch { }
     }
 
     private void Sound_Click(object sender, RoutedEventArgs e) => OpenSettings("ms-settings:sound");

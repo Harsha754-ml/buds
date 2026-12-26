@@ -2,7 +2,9 @@ package com.harsha.buds.ui.components
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,148 +35,117 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.harsha.buds.protocol.BatterySlot
-import com.harsha.buds.ui.theme.BudsAmber
-import com.harsha.buds.ui.theme.BudsCoral
-import com.harsha.buds.ui.theme.BudsMint
+import com.harsha.buds.domain.BatteryFreshness
+import com.harsha.buds.domain.BatteryReading
+import com.harsha.buds.ui.theme.BudsSuccess
+import com.harsha.buds.ui.theme.BudsWarning
+import com.harsha.buds.ui.theme.LocalReducedMotion
 
 @Composable
-fun batteryAccentColor(percent: Int?, charging: Boolean = false): Color {
-    val primary = MaterialTheme.colorScheme.primary
+fun batteryTone(percent: Int?, charging: Boolean? = null, freshness: BatteryFreshness = BatteryFreshness.LIVE): Color {
+    if (percent == null) return MaterialTheme.colorScheme.outline
+    if (freshness == BatteryFreshness.STALE) return MaterialTheme.colorScheme.onSurfaceVariant
     return when {
-        percent == null -> MaterialTheme.colorScheme.outline
-        charging -> BudsMint
-        percent <= 20 -> BudsCoral
-        percent <= 40 -> BudsAmber
-        else -> primary
+        charging == true -> BudsSuccess
+        percent <= 20 -> MaterialTheme.colorScheme.error
+        percent <= 35 -> BudsWarning
+        else -> MaterialTheme.colorScheme.primary
     }
 }
 
 @Composable
-fun HeroBatteryRing(
-    percent: Int?,
+fun InstrumentBatteryBar(
+    reading: BatteryReading?,
     modifier: Modifier = Modifier,
-    size: Dp = 128.dp,
-    strokeWidth: Dp = 11.dp,
-    charging: Boolean = false,
-    centerContent: @Composable () -> Unit
+    height: Dp = 6.dp
 ) {
-    val targetSweep = if (percent != null) (percent.coerceIn(0, 100) / 100f) * 270f else 0f
-    val animatedSweep by animateFloatAsState(
-        targetValue = targetSweep,
-        animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = 0.78f),
-        label = "heroBatterySweep"
+    val reducedMotion = LocalReducedMotion.current
+    val targetFraction = if (reading?.isAvailable == true) (reading.percent ?: 0) / 100f else 0f
+    val fraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.85f),
+        label = "batteryBar"
     )
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    val activeColor = batteryAccentColor(percent, charging)
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val active = batteryTone(reading?.percent, reading?.charging, reading?.freshness ?: BatteryFreshness.UNAVAILABLE)
 
-    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokePx = strokeWidth.toPx()
-            val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
-            val topLeft = Offset(strokePx / 2f, strokePx / 2f)
-
-            drawArc(
-                color = trackColor,
-                startAngle = 135f,
-                sweepAngle = 270f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-            )
-            if (animatedSweep > 0.5f) {
-                drawArc(
-                    color = activeColor,
-                    startAngle = 135f,
-                    sweepAngle = animatedSweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                )
-            }
+    Canvas(modifier = modifier.height(height)) {
+        val r = size.height / 2f
+        drawLine(track, Offset(r, r), Offset(size.width - r, r), strokeWidth = size.height, cap = StrokeCap.Round)
+        if (fraction > 0.005f) {
+            val endX = r + (size.width - size.height) * fraction
+            drawLine(active, Offset(r, r), Offset(endX, r), strokeWidth = size.height, cap = StrokeCap.Round)
         }
-        centerContent()
     }
 }
 
 @Composable
-fun SplitBatteryCard(
+fun SplitBatteryTile(
     label: String,
-    slot: BatterySlot,
+    reading: BatteryReading?,
+    showCaseIcon: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val color = batteryAccentColor(slot.percent, slot.charging)
-    val target = if (slot.percent != null) slot.percent / 100f else 0f
+    val reducedMotion = LocalReducedMotion.current
+    val available = reading?.isAvailable == true
+    val target = if (available) (reading?.percent ?: 0) / 100f else 0f
     val sweep by animateFloatAsState(
         targetValue = target * 360f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.8f),
-        label = "splitSweep_$label"
+        animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.85f),
+        label = "split_$label"
     )
     val track = MaterialTheme.colorScheme.outlineVariant
+    val active = batteryTone(reading?.percent, reading?.charging, reading?.freshness ?: BatteryFreshness.UNAVAILABLE)
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.height(104.dp),
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.size(46.dp), contentAlignment = Alignment.Center) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokePx = 5.dp.toPx()
+                    val strokePx = 4.5.dp.toPx()
                     val arcSize = Size(size.width - strokePx, size.height - strokePx)
                     val topLeft = Offset(strokePx / 2f, strokePx / 2f)
-                    drawArc(
-                        color = track,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    )
+                    drawArc(track, -90f, 360f, false, topLeft, arcSize, style = Stroke(strokePx, cap = StrokeCap.Round))
                     if (sweep > 0.5f) {
-                        drawArc(
-                            color = color,
-                            startAngle = -90f,
-                            sweepAngle = sweep,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                        )
+                        drawArc(active, -90f, sweep, false, topLeft, arcSize, style = Stroke(strokePx, cap = StrokeCap.Round))
                     }
                 }
                 Text(
-                    text = slot.percent?.let { "$it" } ?: "—",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    text = if (available) "${reading?.percent}" else "—",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    color = if (available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (showCaseIcon) {
+                    ChargingCaseIcon(size = 13.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant, accent = active)
+                    Spacer(Modifier.width(4.dp))
+                }
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (slot.charging) {
+                if (reading?.charging == true) {
                     Spacer(Modifier.width(2.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.Bolt,
-                        contentDescription = "Charging",
-                        tint = BudsMint,
-                        modifier = Modifier.size(12.dp)
-                    )
+                    Icon(Icons.Rounded.Bolt, contentDescription = "Charging", tint = BudsSuccess, modifier = Modifier.size(12.dp))
                 }
+            }
+            if (reading?.freshness == BatteryFreshness.STALE && available) {
+                Text(
+                    text = "Stale",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

@@ -47,9 +47,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
-      - name: Build release APK
+      - name: Run Android unit tests and build release APK
         working-directory: Buds.Android
-        run: gradle :app:assembleRelease --no-daemon
+        run: gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon
       - name: Stage APK
         run: cp Buds.Android/app/build/outputs/apk/release/app-release.apk Buds-android-universal.apk
       - uses: actions/upload-artifact@v4

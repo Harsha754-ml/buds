@@ -1,60 +1,47 @@
 # Buds
 
-A lightweight, **universal Bluetooth earbuds & headphones companion** for **Windows** and **Android** — no brand lock-in, no accounts, no telemetry.
+A local-first, offline-first, open-source companion for **universal Bluetooth earbuds and headphones** on **Android** and **Windows**.
 
-Works across **AirPods, Galaxy Buds, Sony, Redmi / Xiaomi / POCO, OnePlus, Nothing / CMF, JBL, Bose, Sennheiser, Soundcore, boAt, Noise, realme, OPPO, Jabra, Marshall**, and generic TWS earphones.
+No ads, no analytics, no telemetry, no accounts, and no internet permission on Android.
 
-## What's New in v0.2.0
+## Architecture (1.0)
 
-- **Universal earphone support** — removed the hardcoded Xiaomi/Redmi-only filter on Windows and Android. Devices are classified by Bluetooth Class of Device (`AUDIO_VIDEO`), audio service UUIDs, and broad brand keywords, with an optional toggle to show every paired Bluetooth device.
-- **Multi-layer universal battery engine**
-  - **Android**: hidden system `BluetoothDevice.getBatteryLevel()` reflection (HFP / `AT+IPHONEACCEV` / Fast Pair cache) → live `BATTERY_LEVEL_CHANGED` broadcasts → standard **BLE GATT Battery Service (`0x180F` / `0x2A19`)** → **RFCOMM RCSP / SPP** secure + insecure split-battery probe for Left / Right / Case levels.
-  - **Windows**: `System.Devices.BatteryLife` → cached `DEVPKEY_Bluetooth_Battery` across **all** `BTHENUM` / `BTHLE` / `BTHLEDEVICE` device nodes (HFP prioritized) → **BLE GATT `0x180F` / `0x2A19`** → **RFCOMM RCSP / SPP** read-only split-battery probe.
-- **Native Android App (`Buds.Android`)** built with Kotlin + Jetpack Compose + **Material Design 3 Expressive** (obsidian slate & acid-lime palette matched to `logo.png`):
-  - **Devices**: animated battery gauge ring, split L/R/Case rings, active output volume slider & mute toggle, profile chips (`A2DP`, `HFP`, `LE Audio`, `Fast Pair`, `RCSP`, `GATT`), and filter chips (`All Audio`, `Connected`, `All Paired`).
-  - **Sound**: live system `Equalizer` with 6 presets (`Flat`, `Bass+`, `Vocal`, `Rock`, `Bright`, `Night`), `BassBoost`, `Virtualizer` spatial stage, and stereo **Find My Buds** locator tone (Left / Both / Right).
-  - **Lab**: real-time Bluetooth diagnostics, UUID inspector, SDP service discovery trigger, and timestamped live event log.
-- **Windows WPF overhaul & performance fixes**:
-  - Obsidian slate & acid-lime theme matching `logo.png`, custom high-contrast dark `ComboBox`, L/R/Case split battery cards, mute toggle, actual output device friendly name, and universal toggle.
-  - Cached CoreAudio COM endpoint (eliminates COM churn on slider drag), cached device thumbnails, cached DevNode registry paths, race-safe async refresh, zero dropdown flicker, and fast `0xFE` preamble scanning in `Buds.Core`.
+- **`shared/`**
+  - `shared/protocol-spec.md` — frame format, battery byte encoding, BLE Battery Service (`0x180F` / `0x2A19`), and protocol-gating rules.
+  - `shared/compatibility-registry.json` — explicit model support levels (`hardware_verified`, `protocol_verified`, `experimental`, `unsupported`, `unknown`). Initial hardware verification target: **Redmi Buds 4 Active**.
+  - `shared/test-fixtures/rcsp-vectors.json` — cross-platform byte fixtures tested by both `Buds.Core.Tests` and `Buds.Android`.
+- **`Buds.Core`** (C# / .NET 8) — shared domain models, fast-scanning RCSP `FrameCodec`, TLV attribute parser, `CompatibilityRegistry`, and strict RCSP safety gate.
+- **`Buds.Android`** (Kotlin / Jetpack Compose / Material 3 / DataStore / ViewModel)
+  - **Buds Design System** — dark obsidian (`#0D1014` / `#15191F` / `#191E24`) & lime (`#D0F967`) theme, light mode, system mode, optional dynamic color, tabular numerals, reduced-motion support, original bundled vector illustrations, adaptive bottom bar / navigation rail.
+  - **Devices** — explicit differentiated connection states, active media route vs Bluetooth profile distinction, timestamped battery freshness, favorites, local display aliases, search/tabs, and capability bottom sheet.
+  - **Sound** — smooth interactive EQ response curve with 0 dB line, 9 built-in + custom JSON presets, A/B compare, reset, verified readback vs configured gains, per-device sound profiles, Bass Boost, legacy Virtualizer, Android `Spatializer` status, and **safe Find My Buds** (earbuds-removed warning, gentle amplitude, fade-in/out, immediate coroutine cancellation, mono audio check).
+  - **Lab** — staged read-only diagnostics, cancellation, explicit experimental RCSP override, GATT service/characteristic inspector, SDP discovery, searchable logs, and redacted text/JSON export.
+  - **Settings & About** — appearance, reduced motion, auto-apply sound profiles, diagnostic redaction default, and version info (removed from main header).
+- **`Buds`** (C# / .NET 8 / WPF MVVM) — shared `BudsDesignSystem.xaml` ResourceDictionary, `MainViewModel`, gated read-only diagnostics, cached CoreAudio COM endpoint with mute + friendly output name, and cached device thumbnails.
 
-## Build & Run
+## Build & Test
 
-### Core tests (.NET 8)
+### Core & Windows
 
 ```bash
 dotnet test Buds.Core.Tests/Buds.Core.Tests.csproj -c Release
+dotnet build Buds/Buds.csproj -c Release --no-self-contained
 ```
 
-### Windows App
-
-Requires Windows 10 2004+ / Windows 11 and the [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0).
-
-```powershell
-dotnet run --project Buds/Buds.csproj
-dotnet publish Buds/Buds.csproj -c Release -r win-x64 --self-contained false -o publish
-```
-
-### Android App (API 26–35)
+### Android
 
 ```bash
 cd Buds.Android
-gradle :app:assembleRelease --no-daemon
+gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon
 ```
 
-The release APK outputs to `Buds.Android/app/build/outputs/apk/release/app-release.apk`.
+## Safety & Compatibility Notes
 
-## Compatibility & Limits
-
-- Standard single aggregate battery levels work on most earphones that report battery via HFP / Fast Pair / BLE GATT.
-- Individual Left / Right / Case split levels require the device to expose a supported RFCOMM RCSP control channel (e.g., compatible Xiaomi/Redmi/POCO models) and are unverified on every hardware revision.
-- ANC and proprietary vendor EQ modes are not implemented over vendor protocols; the Android Sound tab uses standard Android `AudioEffect` APIs (`Equalizer`, `BassBoost`, `Virtualizer`).
-- Binaries are independently signed; Android may prompt to allow installs from unknown sources, and Windows SmartScreen may warn on unsigned executables.
-
-## Privacy
-
-Zero telemetry, zero analytics, zero internet permission on Android. Everything runs locally against OS Bluetooth and Audio APIs.
+- Proprietary RCSP frames are **never** sent to arbitrary generic SPP (`00001101`) devices unless explicitly overridden inside Protocol Lab.
+- Unavailable battery levels are strictly `null` (`—`), never `0%`. Split Left/Right/Case readings are never fabricated from aggregate OS battery percentages.
+- Multiple BLE Battery Service (`0x180F`) instances are reported anonymously unless verified descriptors identify them.
+- Referenced open-source projects (such as `timschneeb/GalaxyBudsClient`, GPL-3.0) are not copied into this MIT repository.
 
 ## License
 
-MIT; see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

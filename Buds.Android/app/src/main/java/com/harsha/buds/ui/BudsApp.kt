@@ -70,6 +70,7 @@ fun BudsApp(
     val btState by viewModel.btState.collectAsStateWithLifecycle()
     val audioState by viewModel.audioState.collectAsStateWithLifecycle()
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(BudsTab.DEVICES) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -179,6 +180,12 @@ fun BudsApp(
                     when (target) {
                         "SETTINGS" -> SettingsScreen(
                             prefs = prefs,
+                            updateState = updateState,
+                            onCheckForUpdates = viewModel::checkForUpdates,
+                            onDownloadUpdate = viewModel::downloadUpdate,
+                            onCancelDownload = viewModel::cancelUpdateDownload,
+                            onInstallUpdate = viewModel::installReadyUpdate,
+                            onOpenReleasePage = viewModel::openReleasePage,
                             onThemeMode = viewModel::setThemeMode,
                             onDynamicColors = viewModel::setDynamicColors,
                             onReducedMotion = viewModel::setReducedMotion,

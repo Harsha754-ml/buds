@@ -392,4 +392,26 @@ public partial class MainWindow : Window
 
     private void Sound_Click(object sender, RoutedEventArgs e) => OpenSettings("ms-settings:sound");
     private void Bluetooth_Click(object sender, RoutedEventArgs e) => OpenSettings("ms-settings:bluetooth");
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdatesButton.IsEnabled = false;
+        vm.UpdateStatus = "Checking GitHub Releases…";
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var result = await UpdateChecker.CheckAsync(vm.AppVersion, cts.Token);
+            vm.UpdateStatus = result.Message;
+            vm.UpdateReleaseUrl = result.ReleaseUrl;
+            if (result.UpdateAvailable && result.ReleaseUrl != null)
+                OpenSettings(result.ReleaseUrl);
+        }
+        finally
+        {
+            CheckUpdatesButton.IsEnabled = true;
+        }
+    }
+
+    private void OpenReleases_Click(object sender, RoutedEventArgs e) =>
+        OpenSettings(vm.UpdateReleaseUrl ?? "https://github.com/Harsha754-ml/buds/releases");
 }

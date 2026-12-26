@@ -137,7 +137,12 @@
       <Expander Header="About Buds" Foreground="{StaticResource BudsMuted}" Margin="4,14,4,0" FontSize="12">
         <StackPanel Margin="4,8,4,0">
           <TextBlock Text="{Binding AppVersion, StringFormat=Version {0}}" FontSize="12" Foreground="{StaticResource BudsInk}"/>
-          <TextBlock Text="Local-first, offline-first, MIT-licensed. No telemetry, ads, or accounts. Initial hardware verification target: Redmi Buds 4 Active." FontSize="11" Foreground="{StaticResource BudsMuted}" Margin="0,4,0,0"/>
+          <TextBlock Text="Local-first, offline-first, MIT-licensed. Zero telemetry, ads, or accounts. Internet is used only when you click Check for updates." FontSize="11" Foreground="{StaticResource BudsMuted}" Margin="0,4,0,8"/>
+          <TextBlock Text="{Binding UpdateStatus}" FontSize="11" Foreground="{StaticResource BudsSuccess}" Margin="0,0,0,6"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="CheckUpdatesButton" Content="Check for updates" Style="{StaticResource BudsSecondaryButton}" Padding="10,6" Click="CheckUpdates_Click"/>
+            <Button Content="Open Releases" Style="{StaticResource BudsSecondaryButton}" Padding="10,6" Margin="8,0,0,0" Click="OpenReleases_Click"/>
+          </StackPanel>
         </StackPanel>
       </Expander>
     </StackPanel>

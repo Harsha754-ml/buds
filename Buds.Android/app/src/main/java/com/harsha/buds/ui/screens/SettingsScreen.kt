@@ -11,10 +11,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -25,10 +35,19 @@ import androidx.compose.ui.unit.dp
 import com.harsha.buds.BuildConfig
 import com.harsha.buds.data.BudsUserPreferences
 import com.harsha.buds.data.ThemeMode
+import com.harsha.buds.ui.theme.BudsSuccess
+import com.harsha.buds.update.ReleaseInfo
+import com.harsha.buds.update.UpdateUiState
 
 @Composable
 fun SettingsScreen(
     prefs: BudsUserPreferences,
+    updateState: UpdateUiState,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: (ReleaseInfo) -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstallUpdate: () -> Unit,
+    onOpenReleasePage: (String) -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
     onDynamicColors: (Boolean) -> Unit,
     onReducedMotion: (Boolean) -> Unit,
@@ -41,6 +60,129 @@ fun SettingsScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Updates section (strictly opt-in GitHub Releases check & APK installer)
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text("Updates", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Installed: v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    when (updateState) {
+                        UpdateUiState.Idle -> {
+                            Text(
+                                "Checks GitHub Releases only when you tap below — never runs in the background.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = onCheckForUpdates, shape = RoundedCornerShape(12.dp)) {
+                                Text("Check for updates")
+                            }
+                        }
+                        UpdateUiState.Checking -> {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Text("Checking GitHub Releases…", style = MaterialTheme.typography.bodySmall)
+                        }
+                        is UpdateUiState.UpToDate -> {
+                            Text(
+                                "You’re up to date (${updateState.checkedTag}).",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BudsSuccess
+                            )
+                            OutlinedButton(onClick = onCheckForUpdates, shape = RoundedCornerShape(12.dp)) {
+                                Text("Check again")
+                            }
+                        }
+                        is UpdateUiState.UpdateAvailable -> {
+                            val rel = updateState.release
+                            Text(
+                                "New version available: ${rel.title}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (rel.notes.isNotBlank()) {
+                                Text(
+                                    rel.notes.take(400),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (rel.apkDownloadUrl != null) {
+                                    Button(onClick = { onDownloadUpdate(rel) }, shape = RoundedCornerShape(12.dp)) {
+                                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        val sizeMb = if (rel.apkSizeBytes > 0) " (${String.format("%.1f", rel.apkSizeBytes / 1048576f)} MB)" else ""
+                                        Text("Download APK$sizeMb")
+                                    }
+                                }
+                                OutlinedButton(onClick = { onOpenReleasePage(rel.htmlUrl) }, shape = RoundedCornerShape(12.dp)) {
+                                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("GitHub")
+                                }
+                            }
+                        }
+                        is UpdateUiState.Downloading -> {
+                            val pct = updateState.progress?.let { "${(it * 100).toInt()}%" } ?: "…"
+                            Text("Downloading ${updateState.release.tagName} · $pct", style = MaterialTheme.typography.bodyMedium)
+                            if (updateState.progress != null) {
+                                LinearProgressIndicator(progress = { updateState.progress }, modifier = Modifier.fillMaxWidth())
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+                            OutlinedButton(onClick = onCancelDownload, shape = RoundedCornerShape(12.dp)) {
+                                Text("Cancel")
+                            }
+                        }
+                        is UpdateUiState.ReadyToInstall -> {
+                            Text(
+                                "${updateState.release.tagName} downloaded and ready.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BudsSuccess
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = onInstallUpdate, shape = RoundedCornerShape(12.dp)) {
+                                    Text("Install APK")
+                                }
+                                OutlinedButton(onClick = { onOpenReleasePage(updateState.release.htmlUrl) }, shape = RoundedCornerShape(12.dp)) {
+                                    Text("Release page")
+                                }
+                            }
+                        }
+                        is UpdateUiState.Error -> {
+                            Text(updateState.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = onCheckForUpdates, shape = RoundedCornerShape(12.dp)) {
+                                    Text("Retry")
+                                }
+                                OutlinedButton(
+                                    onClick = { onOpenReleasePage("https://github.com/Harsha754-ml/buds/releases") },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("Open GitHub")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -113,7 +255,7 @@ fun SettingsScreen(
                     Text("About Buds", style = MaterialTheme.typography.titleLarge)
                     Text("Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Local-first, offline-first, free and open-source (MIT). No ads, analytics, accounts, or internet permission.",
+                        "Local-first, offline-first, free and open-source (MIT). Zero telemetry, ads, or accounts. Internet is used only when you explicitly tap Check for updates.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

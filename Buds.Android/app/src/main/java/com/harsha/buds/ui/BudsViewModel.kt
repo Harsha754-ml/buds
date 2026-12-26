@@ -1,6 +1,8 @@
 package com.harsha.buds.ui
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.harsha.buds.audio.AudioLabController
@@ -13,8 +15,14 @@ import com.harsha.buds.data.BudsPreferencesRepository
 import com.harsha.buds.data.BudsUserPreferences
 import com.harsha.buds.data.CustomEqPreset
 import com.harsha.buds.data.ThemeMode
+import com.harsha.buds.update.GitHubUpdater
+import com.harsha.buds.update.ReleaseInfo
+import com.harsha.buds.update.UpdateUiState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -31,6 +39,10 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
         started = SharingStarted.Eagerly,
         initialValue = BudsUserPreferences()
     )
+
+    private val _updateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
+    private var downloadJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -167,7 +179,59 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
     fun playSafeLocator(channel: PingChannel) = audio.playSafeLocator(channel)
     fun stopLocator() = audio.stopPing("Stopped by user.")
 
+    fun checkForUpdates() {
+        if (_updateState.value is UpdateUiState.Checking || _updateState.value is UpdateUiState.Downloading) return
+        _updateState.value = UpdateUiState.Checking
+        viewModelScope.launch {
+            _updateState.value = GitHubUpdater.checkForUpdate()
+        }
+    }
+
+    fun downloadUpdate(release: ReleaseInfo) {
+        downloadJob?.cancel()
+        _updateState.value = UpdateUiState.Downloading(release, progress = 0f, bytesDownloaded = 0L)
+        downloadJob = viewModelScope.launch {
+            val result = GitHubUpdater.downloadApk(getApplication(), release) { progress, bytes ->
+                _updateState.value = UpdateUiState.Downloading(release, progress, bytes)
+            }
+            result.onSuccess { file ->
+                _updateState.value = UpdateUiState.ReadyToInstall(release, file)
+                GitHubUpdater.launchApkInstaller(getApplication(), file)?.let { msg ->
+                    _updateState.value = UpdateUiState.Error(msg)
+                }
+            }.onFailure { err ->
+                if (err is kotlinx.coroutines.CancellationException) {
+                    _updateState.value = UpdateUiState.UpdateAvailable(release)
+                } else {
+                    _updateState.value = UpdateUiState.Error(err.message ?: "APK download failed.")
+                }
+            }
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        val current = _updateState.value as? UpdateUiState.Downloading
+        downloadJob?.cancel()
+        downloadJob = null
+        _updateState.value = if (current != null) UpdateUiState.UpdateAvailable(current.release) else UpdateUiState.Idle
+    }
+
+    fun installReadyUpdate() {
+        val ready = _updateState.value as? UpdateUiState.ReadyToInstall ?: return
+        GitHubUpdater.launchApkInstaller(getApplication(), ready.apkFile)?.let { msg ->
+            _updateState.value = UpdateUiState.Error(msg)
+        }
+    }
+
+    fun openReleasePage(url: String) {
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            getApplication<Application>().startActivity(intent)
+        }
+    }
+
     override fun onCleared() {
+        downloadJob?.cancel()
         stopServices()
         super.onCleared()
     }

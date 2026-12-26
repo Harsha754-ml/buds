@@ -42,6 +42,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     private bool showAllDevices;
     private bool allowExperimentalRcsp;
     private BitmapImage? deviceThumbnail;
+    private string updateStatus = "Checks GitHub Releases only when clicked.";
+    private string? updateReleaseUrl;
 
     public string DeviceName { get => deviceName; set => SetField(ref deviceName, value); }
     public string DeviceStatus { get => deviceStatus; set => SetField(ref deviceStatus, value); }
@@ -68,6 +70,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public bool ShowAllDevices { get => showAllDevices; set => SetField(ref showAllDevices, value); }
     public bool AllowExperimentalRcsp { get => allowExperimentalRcsp; set => SetField(ref allowExperimentalRcsp, value); }
     public BitmapImage? DeviceThumbnail { get => deviceThumbnail; set => SetField(ref deviceThumbnail, value); }
+    public string UpdateStatus { get => updateStatus; set => SetField(ref updateStatus, value); }
+    public string? UpdateReleaseUrl { get => updateReleaseUrl; set => SetField(ref updateReleaseUrl, value); }
 
     public string AppVersion => "1.0.0";
 

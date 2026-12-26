@@ -2,7 +2,7 @@
 
 A local-first, offline-first, open-source companion for **universal Bluetooth earbuds and headphones** on **Android** and **Windows**.
 
-No ads, no analytics, no telemetry, no accounts, and no internet permission on Android.
+No ads, no analytics, no telemetry, and no accounts. Network access is used **only** when you explicitly tap **Check for updates** (queries GitHub Releases).
 
 ## Architecture (1.0)
 

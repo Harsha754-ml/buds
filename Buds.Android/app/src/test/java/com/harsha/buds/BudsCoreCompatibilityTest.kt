@@ -158,4 +158,35 @@ class BudsCoreCompatibilityTest {
         assertEquals("Desk", decoded[0].name)
         assertEquals(listOf(150, 0, 100, 200, 50), decoded[0].gainsMb)
     }
+
+    @Test
+    fun updaterComparesVersionsAndValidatesReleaseJsonAndHost() {
+        assertTrue(com.harsha.buds.update.GitHubUpdater.compareVersions("v1.0.1", "1.0.0") > 0)
+        assertTrue(com.harsha.buds.update.GitHubUpdater.compareVersions("v2.0", "1.9.9") > 0)
+        assertEquals(0, com.harsha.buds.update.GitHubUpdater.compareVersions("v1.0.0", "1.0.0"))
+        assertTrue(com.harsha.buds.update.GitHubUpdater.compareVersions("v0.9.9", "1.0.0") < 0)
+
+        assertTrue(com.harsha.buds.update.GitHubUpdater.isAllowedDownloadUrl("https://github.com/Harsha754-ml/buds/releases/download/v1.0.0/Buds-android-universal.apk"))
+        assertTrue(com.harsha.buds.update.GitHubUpdater.isAllowedDownloadUrl("https://objects.githubusercontent.com/some-asset"))
+        assertFalse(com.harsha.buds.update.GitHubUpdater.isAllowedDownloadUrl("http://evil.example.com/buds.apk"))
+        assertFalse(com.harsha.buds.update.GitHubUpdater.isAllowedDownloadUrl("https://evil.example.com/buds.apk"))
+
+        val sampleJson = """
+            {
+              "tag_name": "v1.1.0",
+              "name": "Buds 1.1.0",
+              "body": "Bug fixes",
+              "html_url": "https://github.com/Harsha754-ml/buds/releases/tag/v1.1.0",
+              "assets": [
+                { "name": "Buds-win-x64.zip", "size": 100, "browser_download_url": "https://github.com/Harsha754-ml/buds/releases/download/v1.1.0/Buds-win-x64.zip" },
+                { "name": "Buds-android-universal.apk", "size": 1500000, "browser_download_url": "https://github.com/Harsha754-ml/buds/releases/download/v1.1.0/Buds-android-universal.apk" }
+              ]
+            }
+        """.trimIndent()
+        val parsed = com.harsha.buds.update.GitHubUpdater.parseReleaseJson(sampleJson)
+        assertNotNull(parsed)
+        assertEquals("1.1.0", parsed!!.versionName)
+        assertEquals("https://github.com/Harsha754-ml/buds/releases/download/v1.1.0/Buds-android-universal.apk", parsed.apkDownloadUrl)
+        assertEquals(1500000L, parsed.apkSizeBytes)
+    }
 }

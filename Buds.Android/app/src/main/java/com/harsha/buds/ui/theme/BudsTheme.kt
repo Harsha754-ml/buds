@@ -148,6 +148,48 @@ fun isSystemReducedMotion(context: Context): Boolean = runCatching {
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 }.getOrDefault(false)
 
+data class BudsLabTokens(
+    val chartGrid: Color,
+    val chartAxis: Color,
+    val seriesPrimary: Color,
+    val seriesSecondary: Color,
+    val seriesTertiary: Color,
+    val seriesWarning: Color,
+    val seriesError: Color,
+    val statusSuccess: Color,
+    val statusWarning: Color,
+    val statusError: Color,
+    val isDark: Boolean
+)
+
+val LocalBudsLabTokens = staticCompositionLocalOf {
+    BudsLabTokens(
+        chartGrid = Color(0xFF222831),
+        chartAxis = Color(0xFF6B7785),
+        seriesPrimary = BudsAccentDark,
+        seriesSecondary = BudsSuccess,
+        seriesTertiary = Color(0xFF7CB4E8),
+        seriesWarning = BudsWarning,
+        seriesError = BudsError,
+        statusSuccess = BudsSuccess,
+        statusWarning = BudsWarning,
+        statusError = BudsError,
+        isDark = true
+    )
+}
+
+private val BudsTrueBlackScheme = BudsDarkScheme.copy(
+    background = Color(0xFF000000),
+    surface = Color(0xFF000000),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF090B0E),
+    surfaceContainer = Color(0xFF0D1014),
+    surfaceContainerHigh = Color(0xFF14181E),
+    surfaceContainerHighest = Color(0xFF1C2129),
+    outline = Color(0xFF2A313B),
+    outlineVariant = Color(0xFF1B2028)
+)
+
 @Composable
 fun BudsTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
@@ -158,11 +200,12 @@ fun BudsTheme(
     val context = LocalContext.current
     val darkTheme = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.DARK -> true
+        ThemeMode.DARK, ThemeMode.TRUE_BLACK -> true
         ThemeMode.LIGHT -> false
     }
 
     val colorScheme = when {
+        themeMode == ThemeMode.TRUE_BLACK -> BudsTrueBlackScheme
         dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
@@ -170,9 +213,42 @@ fun BudsTheme(
         else -> BudsLightScheme
     }
 
+    val labTokens = if (darkTheme) {
+        BudsLabTokens(
+            chartGrid = if (themeMode == ThemeMode.TRUE_BLACK) Color(0xFF1B2028) else Color(0xFF252C36),
+            chartAxis = Color(0xFF7D8996),
+            seriesPrimary = colorScheme.primary,
+            seriesSecondary = BudsSuccess,
+            seriesTertiary = Color(0xFF7CB4E8),
+            seriesWarning = BudsWarning,
+            seriesError = BudsError,
+            statusSuccess = BudsSuccess,
+            statusWarning = BudsWarning,
+            statusError = BudsError,
+            isDark = true
+        )
+    } else {
+        BudsLabTokens(
+            chartGrid = Color(0xFFD5DBE0),
+            chartAxis = Color(0xFF535D66),
+            seriesPrimary = colorScheme.primary,
+            seriesSecondary = BudsSuccessLight,
+            seriesTertiary = Color(0xFF1F5D99),
+            seriesWarning = BudsWarningLight,
+            seriesError = BudsErrorLight,
+            statusSuccess = BudsSuccessLight,
+            statusWarning = BudsWarningLight,
+            statusError = BudsErrorLight,
+            isDark = false
+        )
+    }
+
     val reducedMotion = reducedMotionOverride || isSystemReducedMotion(context)
 
-    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+    CompositionLocalProvider(
+        LocalReducedMotion provides reducedMotion,
+        LocalBudsLabTokens provides labTokens
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = BudsTypography,

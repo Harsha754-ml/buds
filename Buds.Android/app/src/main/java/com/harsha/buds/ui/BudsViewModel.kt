@@ -92,6 +92,10 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { prefsRepo.toggleFavorite(address) }
     }
 
+    fun toggleFavoriteExperiment(experimentId: String) {
+        viewModelScope.launch { prefsRepo.toggleFavoriteExperiment(experimentId) }
+    }
+
     fun setAlias(address: String, alias: String?) {
         viewModelScope.launch { prefsRepo.setDeviceAlias(address, alias) }
     }

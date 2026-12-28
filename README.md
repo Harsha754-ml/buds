@@ -35,12 +35,30 @@ cd Buds.Android
 gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon
 ```
 
+## Buds Labs
+
+Buds now includes **Buds Labs**, a local-first, offline-first scientific, audio, graphics, wireless, computer vision, and robotics engineering platform integrated under the **Labs** tab — with **zero new third-party runtime dependencies**, **zero cloud uploads**, and **just-in-time permissions**:
+
+1. **DSP Lab** — live `AudioRecord` waveform, radix-2 FFT spectrum (log/linear), waterfall spectrogram, 4 window functions, pitch/harmonics, RBJ biquad filter designer with stability verification, safe amplitude-capped signal generator (+ WAV export), compressor/limiter/echo processing, BPM estimation & local constellation fingerprinting.
+2. **Shader Lab** — real-time GLSL ES 2.0 `GLSurfaceView` playground with SDF raymarching, domain-warped fBm, audio-reactive harmonic field, GPU Julia set, live source editor with compile error diagnostics, touch/accelerometer uniforms & PNG export.
+3. **Procedural Generation Lab** — deterministic SplitMix64 noise (Value, Perlin, Simplex, fBm, Domain Warp, Worley), terrain + droplet hydraulic erosion, Mandelbrot/Julia fractals, Voronoi, L-Systems, Game of Life, Gray-Scott reaction-diffusion, Boids, particles & simplified 2D fluid.
+4. **Wireless Lab** — preserves the full **Protocol Lab** (RCSP gating, GATT, SDP, redacted logs), plus passive BLE advertisement explorer, Wi-Fi channel/band freshness inspector, Cellular metadata, GNSS polar sky plot, and software-only **Virtual SDR** (CW/AM/FM/BPSK/QPSK IQ synthesis & u8 IQ parser).
+5. **Spatial & Robotics Lab** — interactive occupancy grid with optimal **A\*** & **Dijkstra** pathfinding, virtual 2D raycast LiDAR robot simulator, and experimental Camera2 visual odometry.
+6. **Gaussian Splatting Lab** — real ASCII/binary-LE `.ply` and 32-byte `.splat` parser/validator, memory-capped 3D orbit/pan/zoom viewer (+ synthetic demo cloud), and Phase B guided multi-angle capture with Laplacian blur QA. (Phase C on-device training is documented as `Unsupported`.)
+7. **Acoustics Lab** — uncalibrated relative dBFS meter, A-weighting, noise floor, echo lag, Schroeder RT60 estimator, and simplified shoebox Image-Source Method room simulation (Sabine/Eyring).
+8. **Sensor Lab** — dynamic `SensorManager.TYPE_ALL` discovery, multi-axis charts, min/max/mean/stddev stats, complementary filter fusion, vibration FFT peak detection, battery telemetry & CSV export.
+9. **Computer Vision Lab** — classical CV pipeline (Grayscale, Otsu, Gaussian blur, Sobel, Canny, Erosion/Dilation, Saturation seg, Harris corners, Motion diff) with interactive original/processed split view & live Camera2 backpressure pipeline.
+10. **On-Device AI Lab** — measured CPU MatMul & FFT benchmarks, classical signal-based VAD & heuristic spectral classifier (no fabricated ML confidence or NPU claims), and SHA-256 local model storage manager.
+
+See [`docs/labs/IMPLEMENTATION_PLAN.md`](docs/labs/IMPLEMENTATION_PLAN.md), [`docs/labs/ARCHITECTURE.md`](docs/labs/ARCHITECTURE.md), [`docs/labs/FEATURE_MATRIX.md`](docs/labs/FEATURE_MATRIX.md), [`docs/labs/KNOWN_LIMITATIONS.md`](docs/labs/KNOWN_LIMITATIONS.md), and [`docs/labs/PRIVACY.md`](docs/labs/PRIVACY.md).
+
 ## Safety & Compatibility Notes
 
 - Proprietary RCSP frames are **never** sent to arbitrary generic SPP (`00001101`) devices unless explicitly overridden inside Protocol Lab.
 - Unavailable battery levels are strictly `null` (`—`), never `0%`. Split Left/Right/Case readings are never fabricated from aggregate OS battery percentages.
 - Multiple BLE Battery Service (`0x180F`) instances are reported anonymously unless verified descriptors identify them.
 - Referenced open-source projects (such as `timschneeb/GalaxyBudsClient`, GPL-3.0) are not copied into this MIT repository.
+- Uncalibrated smartphone microphones report relative `dBFS`, never fabricated `dB SPL`. Simulations (Virtual SDR, Robot LiDAR, Room ISM, synthetic Gaussian demo) are explicitly labeled as simulations.
 
 ## License
 

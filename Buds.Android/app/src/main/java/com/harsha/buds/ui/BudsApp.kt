@@ -12,14 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -45,8 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harsha.buds.R
+import com.harsha.buds.labs.core.LabCategory
+import com.harsha.buds.labs.ui.LabsHost
 import com.harsha.buds.ui.screens.DevicesScreen
-import com.harsha.buds.ui.screens.LabScreen
 import com.harsha.buds.ui.screens.SettingsScreen
 import com.harsha.buds.ui.screens.SoundScreen
 import com.harsha.buds.ui.theme.BudsTheme
@@ -54,8 +53,9 @@ import com.harsha.buds.ui.theme.LocalReducedMotion
 
 private enum class BudsTab(val label: String, val icon: ImageVector) {
     DEVICES("Devices", Icons.Rounded.Headphones),
-    SOUND("Sound", Icons.Rounded.GraphicEq),
-    LAB("Lab", Icons.Rounded.Terminal)
+    AUDIO("Audio", Icons.Rounded.GraphicEq),
+    LABS("Labs", Icons.Rounded.Science),
+    SETTINGS("Settings", Icons.Rounded.Settings)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,7 +73,7 @@ fun BudsApp(
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(BudsTab.DEVICES) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var labsInitialCategory by rememberSaveable { mutableStateOf<String?>(null) }
 
     val useRail = widthSizeClass != WindowWidthSizeClass.Compact
 
@@ -92,49 +92,34 @@ fun BudsApp(
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background
                     ),
-                    navigationIcon = {
-                        if (showSettings) {
-                            IconButton(onClick = { showSettings = false }) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                            }
-                        }
-                    },
                     title = {
-                        if (showSettings) {
-                            Text("Settings", style = MaterialTheme.typography.titleLarge)
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Image(
-                                    painter = painterResource(R.drawable.buds_logo),
-                                    contentDescription = "Buds",
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(RoundedCornerShape(7.dp))
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = "Buds",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        if (!showSettings) {
-                            IconButton(onClick = { showSettings = true }) {
-                                Icon(Icons.Rounded.Settings, contentDescription = "Settings and About")
-                            }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(R.drawable.buds_logo),
+                                contentDescription = "Buds",
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "Buds",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+                            )
                         }
                     }
                 )
             },
             bottomBar = {
-                if (!useRail && !showSettings) {
+                if (!useRail) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                         BudsTab.entries.forEach { tab ->
                             NavigationBarItem(
                                 selected = currentTab == tab,
-                                onClick = { currentTab = tab },
+                                onClick = {
+                                    if (tab != BudsTab.LABS) labsInitialCategory = null
+                                    currentTab = tab
+                                },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
                                 label = { Text(tab.label) },
                                 colors = NavigationBarItemDefaults.colors(
@@ -155,7 +140,7 @@ fun BudsApp(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (useRail && !showSettings) {
+                if (useRail) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxHeight()
@@ -163,7 +148,10 @@ fun BudsApp(
                         BudsTab.entries.forEach { tab ->
                             NavigationRailItem(
                                 selected = currentTab == tab,
-                                onClick = { currentTab = tab },
+                                onClick = {
+                                    if (tab != BudsTab.LABS) labsInitialCategory = null
+                                    currentTab = tab
+                                },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
                                 label = { Text(tab.label) }
                             )
@@ -172,13 +160,13 @@ fun BudsApp(
                 }
 
                 Crossfade(
-                    targetState = if (showSettings) "SETTINGS" else currentTab.name,
+                    targetState = currentTab,
                     animationSpec = tween(durationMillis = if (reducedMotion) 0 else 180),
                     label = "screenCrossfade",
                     modifier = Modifier.weight(1f)
                 ) { target ->
                     when (target) {
-                        "SETTINGS" -> SettingsScreen(
+                        BudsTab.SETTINGS -> SettingsScreen(
                             prefs = prefs,
                             updateState = updateState,
                             onCheckForUpdates = viewModel::checkForUpdates,
@@ -192,21 +180,24 @@ fun BudsApp(
                             onAutoApplyProfiles = viewModel::setAutoApplyProfiles,
                             onRedactDiagnostics = viewModel::setRedactDiagnostics
                         )
-                        BudsTab.DEVICES.name -> DevicesScreen(
+                        BudsTab.DEVICES -> DevicesScreen(
                             btState = btState,
                             audioState = audioState,
                             onSelectDevice = viewModel::selectDevice,
                             onToggleFavorite = viewModel::toggleFavorite,
                             onSetAlias = viewModel::setAlias,
                             onRefresh = viewModel::refreshAll,
-                            onOpenLab = { currentTab = BudsTab.LAB },
+                            onOpenLab = {
+                                labsInitialCategory = LabCategory.WIRELESS.name
+                                currentTab = BudsTab.LABS
+                            },
                             onEnableBluetooth = onEnableBluetooth,
                             onOpenBluetoothSettings = onOpenBluetoothSettings,
                             onRequestPermissions = onRequestPermissions,
                             onVolumeChange = viewModel.audio::setVolumePercent,
                             onToggleMute = viewModel.audio::toggleMute
                         )
-                        BudsTab.SOUND.name -> SoundScreen(
+                        BudsTab.AUDIO -> SoundScreen(
                             selectedDevice = btState.selectedDevice,
                             audioState = audioState,
                             prefs = prefs,
@@ -226,16 +217,19 @@ fun BudsApp(
                             onPlayLocator = viewModel::playSafeLocator,
                             onStopLocator = viewModel::stopLocator
                         )
-                        BudsTab.LAB.name -> LabScreen(
+                        BudsTab.LABS -> LabsHost(
                             btState = btState,
                             redactByDefault = prefs.redactDiagnosticsByDefault,
+                            favoriteExperimentIds = prefs.favoriteExperiments,
+                            onToggleFavoriteExperiment = viewModel::toggleFavoriteExperiment,
                             onStartProbe = viewModel.bluetooth::startProbe,
                             onCancelProbe = { viewModel.bluetooth.cancelActiveProbe() },
                             onFetchUuids = viewModel.bluetooth::fetchUuidsForSelected,
                             onClearLogs = viewModel.bluetooth::clearLogs,
                             onExportJson = viewModel.bluetooth::exportDiagnosticsJson,
                             onExportText = viewModel.bluetooth::exportDiagnosticsText,
-                            onRequestPermissions = onRequestPermissions
+                            onRequestBtPermissions = onRequestPermissions,
+                            initialCategory = labsInitialCategory?.let { name -> LabCategory.entries.firstOrNull { it.name == name } }
                         )
                     }
                 }

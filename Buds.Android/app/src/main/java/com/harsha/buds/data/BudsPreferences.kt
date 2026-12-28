@@ -16,6 +16,7 @@ private val Context.budsDataStore by preferencesDataStore(name = "buds_settings"
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
     DARK("Dark"),
+    TRUE_BLACK("True Black"),
     LIGHT("Light")
 }
 
@@ -36,7 +37,8 @@ data class BudsUserPreferences(
     val favoriteAddresses: Set<String> = emptySet(),
     val deviceAliases: Map<String, String> = emptyMap(),
     val customPresets: List<CustomEqPreset> = emptyList(),
-    val deviceSoundProfiles: Map<String, String> = emptyMap() // address -> preset name/id
+    val deviceSoundProfiles: Map<String, String> = emptyMap(), // address -> preset name/id
+    val favoriteExperiments: Set<String> = emptySet()
 )
 
 class BudsPreferencesRepository(private val context: Context) {
@@ -52,6 +54,7 @@ class BudsPreferencesRepository(private val context: Context) {
         val ALIASES_JSON = stringPreferencesKey("device_aliases_json")
         val CUSTOM_PRESETS_JSON = stringPreferencesKey("custom_eq_presets_json")
         val DEVICE_PROFILES_JSON = stringPreferencesKey("device_sound_profiles_json")
+        val FAVORITE_EXPERIMENTS = stringSetPreferencesKey("favorite_lab_experiments")
     }
 
     val preferences: Flow<BudsUserPreferences> = context.budsDataStore.data.map { prefs ->
@@ -68,7 +71,8 @@ class BudsPreferencesRepository(private val context: Context) {
             favoriteAddresses = prefs[Keys.FAVORITES].orEmpty(),
             deviceAliases = decodeStringMap(prefs[Keys.ALIASES_JSON]),
             customPresets = decodeCustomPresets(prefs[Keys.CUSTOM_PRESETS_JSON]),
-            deviceSoundProfiles = decodeStringMap(prefs[Keys.DEVICE_PROFILES_JSON])
+            deviceSoundProfiles = decodeStringMap(prefs[Keys.DEVICE_PROFILES_JSON]),
+            favoriteExperiments = prefs[Keys.FAVORITE_EXPERIMENTS].orEmpty()
         )
     }
 
@@ -104,6 +108,14 @@ class BudsPreferencesRepository(private val context: Context) {
             val next = prefs[Keys.FAVORITES].orEmpty().toMutableSet()
             if (!next.add(address)) next.remove(address)
             prefs[Keys.FAVORITES] = next
+        }
+    }
+
+    suspend fun toggleFavoriteExperiment(experimentId: String) {
+        context.budsDataStore.edit { prefs ->
+            val next = prefs[Keys.FAVORITE_EXPERIMENTS].orEmpty().toMutableSet()
+            if (!next.add(experimentId)) next.remove(experimentId)
+            prefs[Keys.FAVORITE_EXPERIMENTS] = next
         }
     }
 

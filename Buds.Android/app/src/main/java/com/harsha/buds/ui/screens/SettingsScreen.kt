@@ -29,6 +29,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -240,6 +244,39 @@ fun SettingsScreen(
                         checked = prefs.redactDiagnosticsByDefault,
                         onCheckedChange = onRedactDiagnostics
                     )
+                }
+            }
+        }
+
+        item {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val usedBytes = androidx.compose.runtime.remember {
+                com.harsha.buds.labs.core.RecordingExportEngine.totalRecordingsBytes(ctx)
+            }
+            var clearedNote by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Labs local data", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Recordings & exports stay strictly on-device (${String.format("%.2f", usedBytes / 1048576f)} MB used of 200 MB soft cap).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val removed = com.harsha.buds.labs.core.RecordingExportEngine.deleteAllRecordings(ctx)
+                            clearedNote = "Removed $removed local recording/export item(s)."
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Clear Labs recordings")
+                    }
+                    clearedNote?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = BudsSuccess) }
                 }
             }
         }

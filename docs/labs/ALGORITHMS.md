@@ -1,0 +1,14 @@
+# Buds Labs — Algorithms & Formulas
+
+- **FFT & Windowing** (`DspEngine.kt`, `LabsCoreMath.cs`): Radix-2 Cooley-Tukey in-place FFT with bit-reversal permutation; Rectangular, Hann, Hamming, and Blackman windows with coherent-gain amplitude normalization so a full-scale sine wave peaks at 0 dBFS.
+- **Pitch Detection** (`DspEngine.detectPitchHz`): Normalized autocorrelation lag peak search between 65 Hz and 1200 Hz (voiced threshold > 0.65).
+- **RBJ Audio EQ Biquads** (`DspEngine.designBiquad`, `LabsCoreMath.DesignBiquad`): Direct Form II normalized transfer function `H(z) = (b0 + b1 z^-1 + b2 z^-2) / (1 + a1 z^-1 + a2 z^-2)` with exact BIBO stability check `|a2| < 1 && |a1| < 1 + a2`.
+- **Signal Generation** (`DspEngine.generateSignal`): Phase-continuous oscillators, Voss-McCartney pink noise, log-sweep `f(t) = f0 * (f1/f0)^(t/T)`, fade-in/out ramps, and hard amplitude cap `<= 0.50`.
+- **Music Intelligence** (`DspEngine.estimateBpm`, `computeFingerprint`): Positive RMS energy flux autocorrelation (60–180 BPM) and top-8 spectral peak SHA-256 constellation hash with Jaccard ±2-bin local matching.
+- **Acoustics** (`AcousticsEngine.kt`): IEC 61672-1 A-weighting approximation, Schroeder backward integration RT60 (T20), Sabine & Eyring formulas, and 1st-order specular shoebox Image-Source Method.
+- **Procedural Generation** (`ProceduralEngine.kt`): SplitMix64 deterministic PRNG, Value/Perlin/Simplex/fBm/Domain Warp/Worley 2D noise, particle-based droplet hydraulic erosion, Mandelbrot/Julia escape-time sets, Voronoi nearest-site diagrams, L-System turtle rewriting, Conway's Game of Life, Gray-Scott reaction-diffusion PDEs, Reynolds Boids, and simplified 2D advection/diffusion dye fluid.
+- **Wireless & Virtual SDR** (`WirelessEngine.kt`): Log-distance path-loss approximation (explicitly rough estimate), Wi-Fi frequency-to-channel mapping, complex baseband IQ synthesis (CW/AM/FM/BPSK/QPSK), FFT shift spectrum, envelope/phase demodulation, and unsigned 8-bit IQ parser.
+- **Classical Vision & Odometry** (`VisionEngine.kt`, `SpatialEngine.kt`): BT.601 luma, Otsu variance thresholding, 3×3 Gaussian blur, Sobel gradients, Canny (blur + Sobel + NMS + dual-threshold hysteresis), 3×3 erosion/dilation, saturation segmentation, Harris corner response, Laplacian sharpness variance, and median SAD patch-matching displacement.
+- **Pathfinding** (`SpatialEngine.findPath`): 8-connected grid A* (Euclidean heuristic) and Dijkstra with identical optimal path costs.
+- **Gaussian Splatting** (`GaussianSplattingEngine.kt`): SH DC color `0.5 + 0.28209479 * f_dc`, sigmoid opacity, exponential scale, back-to-front painter's depth sorting, memory-capped ASCII/binary-LE `.ply` and 32-byte `.splat` parsers.
+- **AI / VAD** (`AiEngine.kt`): Energy (dBFS) + Zero-Crossing Rate + Spectral Flatness classical VAD and wall-clock CPU FP32 MatMul/FFT benchmarks.
